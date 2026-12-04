@@ -8,581 +8,1989 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
-// ==========================================
-// 1. SYSTEM ENUMS
-// ==========================================
+model Location {
+  id                                                  String                                @id @default(uuid()) @db.Uuid
+  code                                                String                                @unique
+  name                                                String
+  type                                                LocationType
+  address                                             String?
+  active                                              Boolean                               @default(true)
+  createdAt                                           DateTime                              @default(now())
+  updatedAt                                           DateTime                              @updatedAt
+  HqClosingEscalation                                 HqClosingEscalation[]
+  HqCorrectiveAction                                  HqCorrectiveAction[]
+  OnlineOrder                                         OnlineOrder[]
+  PosCashDenominationCount                            PosCashDenominationCount[]
+  PosCashHandover                                     PosCashHandover[]
+  PosDevice                                           PosDevice[]
+  PosFinancialCorrection                              PosFinancialCorrection[]
+  PosFinancialCorrectionClosure                       PosFinancialCorrectionClosure[]
+  PosFinancialCorrectionEconomicEvent                 PosFinancialCorrectionEconomicEvent[]
+  PosFinancialCorrectionPosting                       PosFinancialCorrectionPosting[]
+  PosFinancialCorrectionRelease                       PosFinancialCorrectionRelease[]
+  PosManualDiscountAllocation                         PosManualDiscountAllocation[]
+  PosManualDiscountApproval                           PosManualDiscountApproval[]
+  PosOfflineAuthorization                             PosOfflineAuthorization[]
+  PosReturn                                           PosReturn[]
+  PosSale                                             PosSale[]
+  PosShift                                            PosShift[]
+  stockBalances                                       StockBalance[]
+  stockMovements                                      StockMovement[]
+  StockReservation                                    StockReservation[]
+  StockTransfer_StockTransfer_destinationIdToLocation StockTransfer[]                       @relation("StockTransfer_destinationIdToLocation")
+  StockTransfer_StockTransfer_sourceIdToLocation      StockTransfer[]                       @relation("StockTransfer_sourceIdToLocation")
+  UserLocation                                        UserLocation[]
+}
+
+model Product {
+  id          String           @id @default(uuid()) @db.Uuid
+  title       String
+  slug        String           @unique
+  description String?
+  active      Boolean          @default(true)
+  categoryId  String           @db.Uuid
+  brandId     String?          @db.Uuid
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  Brand       Brand?           @relation(fields: [brandId], references: [id])
+  Category    Category         @relation(fields: [categoryId], references: [id])
+  variants    ProductVariant[]
+}
+
+model ProductVariant {
+  id                          String                        @id @default(uuid()) @db.Uuid
+  productId                   String                        @db.Uuid
+  sku                         String                        @unique
+  barcode                     String                        @unique
+  size                        String
+  color                       String
+  price                       Decimal                       @db.Decimal(12, 2)
+  cost                        Decimal?                      @db.Decimal(12, 2)
+  active                      Boolean                       @default(true)
+  OnlineOrderLine             OnlineOrderLine[]
+  PosManualDiscountAllocation PosManualDiscountAllocation[]
+  PosOfflineAllocation        PosOfflineAllocation[]
+  PosSaleLine                 PosSaleLine[]
+  product                     Product                       @relation(fields: [productId], references: [id])
+  stockBalances               StockBalance[]
+  stockMovements              StockMovement[]
+  StockReservation            StockReservation[]
+  transferItems               StockTransferItem[]
+
+  @@unique([productId, size, color])
+}
+
+model StockBalance {
+  id                String         @id @default(uuid()) @db.Uuid
+  locationId        String         @db.Uuid
+  variantId         String         @db.Uuid
+  onHand            Int            @default(0)
+  reservedOnline    Int            @default(0)
+  reservedReplenish Int            @default(0)
+  quarantined       Int            @default(0)
+  safetyBuffer      Int            @default(0)
+  version           Int            @default(0)
+  updatedAt         DateTime       @updatedAt
+  reservedOffline   Int            @default(0)
+  location          Location       @relation(fields: [locationId], references: [id])
+  variant           ProductVariant @relation(fields: [variantId], references: [id])
+
+  @@unique([locationId, variantId])
+  @@index([variantId])
+}
+
+model StockMovement {
+  id             String            @id @default(uuid()) @db.Uuid
+  locationId     String            @db.Uuid
+  variantId      String            @db.Uuid
+  type           StockMovementType
+  quantityDelta  Int
+  referenceType  String?
+  referenceId    String?
+  idempotencyKey String            @unique
+  actorId        String?           @db.Uuid
+  notes          String?
+  metadata       Json?
+  createdAt      DateTime          @default(now())
+  User           User?             @relation(fields: [actorId], references: [id])
+  location       Location          @relation(fields: [locationId], references: [id])
+  variant        ProductVariant    @relation(fields: [variantId], references: [id])
+
+  @@index([locationId, variantId, createdAt])
+}
+
+model Supplier {
+  id             String          @id @default(uuid()) @db.Uuid
+  code           String          @unique
+  name           String
+  phone          String?
+  email          String?
+  active         Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  purchaseOrders PurchaseOrder[]
+}
+
+model PurchaseOrder {
+  id                String              @id @default(uuid()) @db.Uuid
+  supplierId        String              @db.Uuid
+  warehouseId       String              @db.Uuid
+  status            PurchaseStatus      @default(DRAFT)
+  reference         String              @unique
+  notes             String?
+  createdAt         DateTime            @default(now())
+  receivedAt        DateTime?
+  supplier          Supplier            @relation(fields: [supplierId], references: [id])
+  PurchaseOrderLine PurchaseOrderLine[]
+}
+
+model StockTransfer {
+  id                                             String                 @id @default(uuid()) @db.Uuid
+  transferNumber                                 String                 @unique
+  sourceId                                       String                 @db.Uuid
+  destinationId                                  String                 @db.Uuid
+  status                                         TransferStatus         @default(REQUESTED)
+  dispatchedAt                                   DateTime?
+  receivedAt                                     DateTime?
+  createdAt                                      DateTime               @default(now())
+  updatedAt                                      DateTime               @updatedAt
+  Location_StockTransfer_destinationIdToLocation Location               @relation("StockTransfer_destinationIdToLocation", fields: [destinationId], references: [id])
+  Location_StockTransfer_sourceIdToLocation      Location               @relation("StockTransfer_sourceIdToLocation", fields: [sourceId], references: [id])
+  items                                          StockTransferItem[]
+  StockTransferReceipt                           StockTransferReceipt[]
+
+  @@index([destinationId, status])
+  @@index([sourceId, status])
+}
+
+model StockTransferItem {
+  id            String         @id @default(uuid()) @db.Uuid
+  transferId    String         @db.Uuid
+  variantId     String         @db.Uuid
+  requestedQty  Int
+  dispatchedQty Int            @default(0)
+  receivedQty   Int            @default(0)
+  damagedQty    Int            @default(0)
+  shortageQty   Int            @default(0)
+  transfer      StockTransfer  @relation(fields: [transferId], references: [id])
+  variant       ProductVariant @relation(fields: [variantId], references: [id])
+
+  @@unique([transferId, variantId])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  action     String
+  entityType String
+  entityId   String
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now())
+  User       User?    @relation(fields: [actorId], references: [id])
+
+  @@index([entityType, entityId, createdAt])
+}
+
+model BranchClosingDriftIncident {
+  id              String    @id @db.Uuid
+  reviewId        String    @unique @db.Uuid
+  locationId      String    @db.Uuid
+  closingDate     DateTime  @db.Date
+  status          String    @default("OPEN")
+  changedSections Json
+  currentIssues   Json
+  ownerId         String?   @db.Uuid
+  resolutionNote  String?   @db.VarChar(2000)
+  detectedAt      DateTime  @default(now())
+  lastDetectedAt  DateTime  @default(now())
+  updatedAt       DateTime
+  resolvedAt      DateTime?
+  resolvedById    String?   @db.Uuid
+
+  @@index([locationId, status, lastDetectedAt])
+}
+
+model BranchClosingReview {
+  id          String   @id @db.Uuid
+  locationId  String   @db.Uuid
+  closingDate DateTime @db.Date
+  status      String   @default("REVIEW_ACKNOWLEDGED")
+  snapshot    Json
+  note        String   @db.VarChar(2000)
+  signedById  String   @db.Uuid
+  signedAt    DateTime @default(now())
+
+  @@unique([locationId, closingDate])
+  @@index([locationId, signedAt])
+}
+
+model Brand {
+  id      String    @id @db.Uuid
+  name    String
+  slug    String    @unique
+  Product Product[]
+}
+
+model CashReconciliation {
+  id                String                   @id @db.Uuid
+  shiftId           String                   @unique @db.Uuid
+  locationId        String                   @db.Uuid
+  openingCash       Decimal                  @db.Decimal(12, 2)
+  recordedCashSales Decimal                  @db.Decimal(12, 2)
+  expectedCash      Decimal                  @db.Decimal(12, 2)
+  countedCash       Decimal                  @db.Decimal(12, 2)
+  variance          Decimal                  @db.Decimal(12, 2)
+  status            CashReconciliationStatus @default(SUBMITTED)
+  cashierNote       String                   @db.VarChar(1000)
+  submittedById     String                   @db.Uuid
+  submittedAt       DateTime                 @default(now())
+  reviewedById      String?                  @db.Uuid
+  reviewedAt        DateTime?
+  reviewNote        String?                  @db.VarChar(2000)
+
+  @@index([locationId, status, submittedAt])
+}
+
+model Category {
+  id      String    @id @db.Uuid
+  name    String
+  slug    String    @unique
+  Product Product[]
+}
+
+model ClearanceCampaign {
+  id                       String                     @id @db.Uuid
+  code                     String                     @unique
+  title                    String
+  description              String?
+  type                     String
+  value                    Decimal                    @db.Decimal(12, 2)
+  startsAt                 DateTime
+  endsAt                   DateTime
+  status                   String                     @default("DRAFT")
+  createdById              String                     @db.Uuid
+  createdAt                DateTime                   @default(now())
+  updatedAt                DateTime
+  ClearanceCampaignBranch  ClearanceCampaignBranch[]
+  ClearanceCampaignVariant ClearanceCampaignVariant[]
+  PosClearanceAllocation   PosClearanceAllocation[]
+
+  @@index([status, startsAt, endsAt])
+}
+
+model ClearanceCampaignBranch {
+  campaignId        String            @db.Uuid
+  locationId        String            @db.Uuid
+  ClearanceCampaign ClearanceCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, locationId])
+  @@index([locationId])
+}
+
+model ClearanceCampaignVariant {
+  campaignId        String            @db.Uuid
+  variantId         String            @db.Uuid
+  ClearanceCampaign ClearanceCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, variantId])
+  @@index([variantId])
+}
+
+model DrawerMovement {
+  id                String               @id @db.Uuid
+  locationId        String               @db.Uuid
+  shiftId           String               @db.Uuid
+  type              DrawerMovementType
+  amount            Decimal              @db.Decimal(12, 2)
+  reason            String               @db.VarChar(1000)
+  externalReference String?              @db.VarChar(200)
+  status            DrawerMovementStatus @default(PENDING)
+  createdById       String               @db.Uuid
+  reviewedById      String?              @db.Uuid
+  reviewNote        String?              @db.VarChar(2000)
+  createdAt         DateTime             @default(now())
+  reviewedAt        DateTime?
+
+  @@index([locationId, shiftId, status])
+}
+
+model FinanceExceptionCase {
+  id             String                     @id @db.Uuid
+  locationId     String                     @db.Uuid
+  sourceType     String                     @db.VarChar(60)
+  sourceId       String                     @db.Uuid
+  status         FinanceExceptionCaseStatus @default(OPEN)
+  summary        String                     @db.VarChar(500)
+  resolutionNote String?                    @db.VarChar(1000)
+  assignedToId   String?                    @db.Uuid
+  openedById     String                     @db.Uuid
+  resolvedById   String?                    @db.Uuid
+  createdAt      DateTime                   @default(now())
+  updatedAt      DateTime
+
+  @@unique([locationId, sourceType, sourceId])
+  @@index([locationId, status, createdAt])
+}
+
+model FinanceExceptionCaseEvent {
+  id        String   @id @db.Uuid
+  caseId    String   @db.Uuid
+  actorId   String   @db.Uuid
+  action    String   @db.VarChar(50)
+  note      String   @db.VarChar(1000)
+  createdAt DateTime @default(now())
+
+  @@index([caseId, createdAt])
+}
+
+model FinanceJournal {
+  id                            String                         @id @db.Uuid
+  locationId                    String                         @db.Uuid
+  externalKey                   String                         @unique @db.VarChar(160)
+  description                   String                         @db.VarChar(1000)
+  sourceType                    String                         @db.VarChar(60)
+  sourceId                      String?                        @db.VarChar(160)
+  status                        FinanceJournalStatus           @default(POSTED)
+  createdById                   String                         @db.Uuid
+  createdAt                     DateTime                       @default(now())
+  reversedById                  String?                        @db.Uuid
+  reversedAt                    DateTime?
+  reversalReason                String?                        @db.VarChar(1000)
+  FinanceJournalLine            FinanceJournalLine[]
+  PosFinancialCorrectionPosting PosFinancialCorrectionPosting?
+
+  @@index([locationId, createdAt])
+}
+
+model FinanceJournalLine {
+  id             String         @id @db.Uuid
+  journalId      String         @db.Uuid
+  accountCode    String         @db.VarChar(32)
+  description    String?        @db.VarChar(300)
+  debit          Decimal        @db.Decimal(14, 2)
+  credit         Decimal        @db.Decimal(14, 2)
+  FinanceJournal FinanceJournal @relation(fields: [journalId], references: [id])
+
+  @@index([accountCode, journalId])
+}
+
+model FinancePeriodLock {
+  id          String   @id @db.Uuid
+  locationId  String   @db.Uuid
+  periodStart DateTime
+  periodEnd   DateTime
+  reason      String   @db.VarChar(500)
+  lockedById  String   @db.Uuid
+  lockedAt    DateTime @default(now())
+
+  @@unique([locationId, periodStart, periodEnd])
+  @@index([locationId, periodEnd])
+}
+
+model FinancePostingBatch {
+  id                              String                           @id @db.Uuid
+  locationId                      String                           @db.Uuid
+  sourceType                      String                           @db.VarChar(40)
+  sourceId                        String                           @db.Uuid
+  idempotencyKey                  String                           @unique @db.VarChar(160)
+  status                          String                           @default("STAGED") @db.VarChar(24)
+  memo                            String                           @db.VarChar(500)
+  createdById                     String                           @db.Uuid
+  createdAt                       DateTime                         @default(now())
+  FinancePostingLine              FinancePostingLine[]
+  PosFinancialCorrectionExecution PosFinancialCorrectionExecution?
+  PosFinancialCorrectionPosting   PosFinancialCorrectionPosting?
+
+  @@unique([sourceType, sourceId])
+  @@index([locationId, createdAt])
+}
+
+model FinancePostingLine {
+  id                  String              @id @db.Uuid
+  batchId             String              @db.Uuid
+  accountCode         String              @db.VarChar(32)
+  debit               Decimal             @db.Decimal(14, 2)
+  credit              Decimal             @db.Decimal(14, 2)
+  FinancePostingBatch FinancePostingBatch @relation(fields: [batchId], references: [id])
+
+  @@index([batchId])
+}
+
+model FinanceSnapshot {
+  id                  String   @id @db.Uuid
+  locationId          String   @db.Uuid
+  snapshotDate        DateTime
+  cashSales           Decimal  @db.Decimal(14, 2)
+  receivables         Decimal  @db.Decimal(14, 2)
+  payables            Decimal  @db.Decimal(14, 2)
+  estimatedStockValue Decimal  @db.Decimal(14, 2)
+  missingCostVariants Int      @default(0)
+  sourceNote          String   @db.VarChar(500)
+  createdById         String   @db.Uuid
+  createdAt           DateTime @default(now())
+
+  @@unique([locationId, snapshotDate])
+  @@index([snapshotDate])
+}
+
+model HqClosingEscalation {
+  id                 String               @id @db.Uuid
+  locationId         String               @db.Uuid
+  closingDate        DateTime             @db.Date
+  ownerId            String               @db.Uuid
+  status             String               @default("OPEN")
+  priority           String               @default("HIGH")
+  note               String               @db.VarChar(2000)
+  createdById        String               @db.Uuid
+  updatedById        String               @db.Uuid
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime
+  resolvedAt         DateTime?
+  Location           Location             @relation(fields: [locationId], references: [id])
+  User               User                 @relation(fields: [ownerId], references: [id])
+  HqClosingSlaBreach HqClosingSlaBreach?
+  HqCorrectiveAction HqCorrectiveAction[]
+
+  @@unique([locationId, closingDate])
+  @@index([ownerId, status])
+  @@index([status, updatedAt])
+}
+
+model HqClosingSlaBreach {
+  id                  String              @id @db.Uuid
+  escalationId        String              @unique @db.Uuid
+  locationId          String              @db.Uuid
+  priority            String
+  slaHours            Int
+  dueAt               DateTime
+  detectedAt          DateTime            @default(now())
+  status              String              @default("PENDING")
+  createdAt           DateTime            @default(now())
+  HqClosingEscalation HqClosingEscalation @relation(fields: [escalationId], references: [id])
+
+  @@index([locationId, detectedAt])
+  @@index([status, detectedAt])
+}
+
+model HqCorrectiveAction {
+  id                  String               @id @db.Uuid
+  locationId          String               @db.Uuid
+  escalationId        String?              @db.Uuid
+  ownerId             String               @db.Uuid
+  title               String               @db.VarChar(200)
+  description         String               @db.VarChar(2000)
+  priority            String               @default("MEDIUM")
+  status              String               @default("OPEN")
+  dueAt               DateTime
+  evidence            String?              @db.VarChar(4000)
+  createdById         String               @db.Uuid
+  updatedById         String               @db.Uuid
+  completedAt         DateTime?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime
+  HqClosingEscalation HqClosingEscalation? @relation(fields: [escalationId], references: [id], onDelete: Restrict)
+  Location            Location             @relation(fields: [locationId], references: [id])
+  User                User                 @relation(fields: [ownerId], references: [id])
+
+  @@index([dueAt, status])
+  @@index([escalationId])
+  @@index([locationId, status])
+  @@index([ownerId, status])
+}
+
+model IntegrationEvent {
+  id             String    @id @db.Uuid
+  source         String
+  eventType      String
+  idempotencyKey String    @unique
+  payload        Json
+  processedAt    DateTime?
+  createdAt      DateTime  @default(now())
+}
+
+model InventoryCostBasis {
+  id          String   @id @db.Uuid
+  locationId  String   @db.Uuid
+  variantId   String   @db.Uuid
+  unitCost    Decimal  @db.Decimal(12, 2)
+  currency    String   @default("PKR") @db.VarChar(3)
+  sourceNote  String   @db.VarChar(500)
+  enteredById String   @db.Uuid
+  updatedAt   DateTime
+
+  @@unique([locationId, variantId])
+  @@index([locationId])
+}
+
+model InventoryCostRevision {
+  id           String   @id @db.Uuid
+  locationId   String   @db.Uuid
+  variantId    String   @db.Uuid
+  previousCost Decimal? @db.Decimal(12, 2)
+  newCost      Decimal  @db.Decimal(12, 2)
+  reason       String   @db.VarChar(500)
+  actorId      String   @db.Uuid
+  createdAt    DateTime @default(now())
+
+  @@index([locationId, variantId, createdAt])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model LoyaltyAdjustment {
+  id             String         @id @db.Uuid
+  customerId     String         @db.Uuid
+  sourceEntryId  String         @db.Uuid
+  idempotencyKey String         @unique
+  points         Int
+  reason         String
+  actorId        String         @db.Uuid
+  createdAt      DateTime       @default(now())
+  RetailCustomer RetailCustomer @relation(fields: [customerId], references: [id])
+  LoyaltyEntry   LoyaltyEntry   @relation(fields: [sourceEntryId], references: [id])
+
+  @@index([customerId, createdAt])
+  @@index([sourceEntryId, createdAt])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model LoyaltyEntry {
+  id                String              @id @db.Uuid
+  customerId        String              @db.Uuid
+  orderId           String              @unique @db.Uuid
+  points            Int
+  amount            Decimal             @db.Decimal(12, 2)
+  createdAt         DateTime            @default(now())
+  LoyaltyAdjustment LoyaltyAdjustment[]
+  RetailCustomer    RetailCustomer      @relation(fields: [customerId], references: [id])
+
+  @@index([customerId, createdAt])
+}
+
+model LoyaltyLedgerEntry {
+  id         String   @id @db.Uuid
+  customerId String   @db.Uuid
+  saleId     String?  @db.Uuid
+  returnId   String?  @db.Uuid
+  points     Int
+  reason     String
+  createdAt  DateTime @default(now())
+
+  @@unique([returnId, reason])
+  @@unique([saleId, reason])
+  @@index([customerId, createdAt])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model LoyaltyRedemption {
+  id             String         @id @db.Uuid
+  customerId     String         @db.Uuid
+  idempotencyKey String         @unique
+  points         Int
+  reference      String
+  reason         String
+  actorId        String         @db.Uuid
+  createdAt      DateTime       @default(now())
+  RetailCustomer RetailCustomer @relation(fields: [customerId], references: [id])
+
+  @@index([customerId, createdAt])
+}
+
+model OnlineOrder {
+  id              String              @id @db.Uuid
+  orderNumber     String              @unique
+  idempotencyKey  String              @unique
+  requestHash     String
+  warehouseId     String              @db.Uuid
+  customerName    String
+  phone           String
+  email           String?
+  address         String
+  city            String
+  paymentMethod   OnlinePaymentMethod
+  paymentStatus   OnlinePaymentStatus @default(PENDING)
+  status          OnlineOrderStatus   @default(PLACED)
+  courierName     String?
+  trackingNumber  String?
+  subtotal        Decimal             @db.Decimal(12, 2)
+  shippingFee     Decimal             @default(0) @db.Decimal(12, 2)
+  total           Decimal             @db.Decimal(12, 2)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime
+  dispatchedAt    DateTime?
+  Location        Location            @relation(fields: [warehouseId], references: [id])
+  OnlineOrderLine OnlineOrderLine[]
+  OnlineReturn    OnlineReturn[]
+
+  @@index([status, createdAt])
+}
+
+model OnlineOrderLine {
+  id             String         @id @db.Uuid
+  orderId        String         @db.Uuid
+  variantId      String         @db.Uuid
+  quantity       Int
+  unitPrice      Decimal        @db.Decimal(12, 2)
+  OnlineOrder    OnlineOrder    @relation(fields: [orderId], references: [id])
+  ProductVariant ProductVariant @relation(fields: [variantId], references: [id])
+
+  @@unique([orderId, variantId])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model OnlineRefundSettlement {
+  id             String       @id @db.Uuid
+  returnId       String       @db.Uuid
+  idempotencyKey String       @unique
+  method         String
+  amount         Decimal      @db.Decimal(12, 2)
+  reference      String
+  settledById    String       @db.Uuid
+  settledAt      DateTime     @default(now())
+  OnlineReturn   OnlineReturn @relation(fields: [returnId], references: [id])
+
+  @@index([returnId, settledAt])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model OnlineReturn {
+  id                     String                   @id @db.Uuid
+  orderId                String                   @db.Uuid
+  idempotencyKey         String                   @unique
+  reason                 String
+  approvedById           String                   @db.Uuid
+  merchandiseAmount      Decimal                  @db.Decimal(12, 2)
+  createdAt              DateTime                 @default(now())
+  OnlineRefundSettlement OnlineRefundSettlement[]
+  OnlineOrder            OnlineOrder              @relation(fields: [orderId], references: [id])
+  OnlineReturnLine       OnlineReturnLine[]
+
+  @@index([orderId, createdAt])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model OnlineReturnLine {
+  id           String       @id @db.Uuid
+  returnId     String       @db.Uuid
+  variantId    String       @db.Uuid
+  quantity     Int
+  quarantined  Boolean      @default(false)
+  unitPrice    Decimal      @db.Decimal(12, 2)
+  OnlineReturn OnlineReturn @relation(fields: [returnId], references: [id])
+
+  @@unique([returnId, variantId])
+}
+
+model PaymentException {
+  id                       String                     @id @db.Uuid
+  locationId               String                     @db.Uuid
+  deviceId                 String                     @db.Uuid
+  localSaleId              String                     @db.Uuid
+  saleId                   String?                    @db.Uuid
+  status                   PaymentExceptionStatus     @default(OPEN)
+  reason                   String                     @db.VarChar(1000)
+  expectedAmount           Decimal?                   @db.Decimal(12, 2)
+  observedAmount           Decimal?                   @db.Decimal(12, 2)
+  reportedById             String                     @db.Uuid
+  reviewedById             String?                    @db.Uuid
+  reviewNote               String?                    @db.VarChar(2000)
+  createdAt                DateTime                   @default(now())
+  updatedAt                DateTime
+  resolvedAt               DateTime?
+  PaymentExceptionEvidence PaymentExceptionEvidence[]
+
+  @@unique([deviceId, localSaleId])
+  @@index([locationId, status, createdAt])
+}
+
+model PaymentExceptionEvidence {
+  id               String              @id @db.Uuid
+  exceptionId      String              @db.Uuid
+  kind             PaymentEvidenceKind
+  reference        String              @db.VarChar(200)
+  note             String              @db.VarChar(1000)
+  createdById      String              @db.Uuid
+  createdAt        DateTime            @default(now())
+  PaymentException PaymentException    @relation(fields: [exceptionId], references: [id])
+
+  @@index([exceptionId, createdAt])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PosCashDenominationCount {
+  id            String   @id @db.Uuid
+  shiftId       String   @unique @db.Uuid
+  locationId    String   @db.Uuid
+  denominations Json
+  total         Decimal  @db.Decimal(12, 2)
+  recordedById  String   @db.Uuid
+  recordedAt    DateTime @default(now())
+  Location      Location @relation(fields: [locationId], references: [id], onUpdate: NoAction)
+  User          User     @relation(fields: [recordedById], references: [id], onUpdate: NoAction)
+  PosShift      PosShift @relation(fields: [shiftId], references: [id], onUpdate: NoAction)
+
+  @@index([locationId, recordedAt])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PosCashHandover {
+  id                                          String    @id @db.Uuid
+  shiftId                                     String    @unique @db.Uuid
+  locationId                                  String    @db.Uuid
+  amount                                      Decimal   @db.Decimal(12, 2)
+  submittedById                               String    @db.Uuid
+  submittedAt                                 DateTime  @default(now())
+  submissionNote                              String    @db.VarChar(1000)
+  status                                      String    @default("SUBMITTED") @db.VarChar(24)
+  acknowledgedById                            String?   @db.Uuid
+  acknowledgedAt                              DateTime?
+  acknowledgementNote                         String?   @db.VarChar(1000)
+  User_PosCashHandover_acknowledgedByIdToUser User?     @relation("PosCashHandover_acknowledgedByIdToUser", fields: [acknowledgedById], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  Location                                    Location  @relation(fields: [locationId], references: [id], onUpdate: NoAction)
+  PosShift                                    PosShift  @relation(fields: [shiftId], references: [id], onUpdate: NoAction)
+  User_PosCashHandover_submittedByIdToUser    User      @relation("PosCashHandover_submittedByIdToUser", fields: [submittedById], references: [id], onUpdate: NoAction)
+
+  @@index([locationId, status, submittedAt])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PosClearanceAllocation {
+  id                String            @id @db.Uuid
+  saleId            String            @db.Uuid
+  saleLineId        String            @unique @db.Uuid
+  campaignId        String            @db.Uuid
+  variantId         String            @db.Uuid
+  quantity          Int
+  grossAmount       Decimal           @db.Decimal(12, 2)
+  discountAmount    Decimal           @db.Decimal(12, 2)
+  netAmount         Decimal           @db.Decimal(12, 2)
+  createdAt         DateTime          @default(now())
+  ClearanceCampaign ClearanceCampaign @relation(fields: [campaignId], references: [id])
+  PosSale           PosSale           @relation(fields: [saleId], references: [id])
+  PosSaleLine       PosSaleLine       @relation(fields: [saleLineId], references: [id])
+
+  @@index([campaignId, createdAt])
+  @@index([saleId])
+  @@index([variantId])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PosClearanceAttempt {
+  id          String   @id @db.Uuid
+  deviceId    String   @db.Uuid
+  localSaleId String   @db.Uuid
+  shiftId     String   @db.Uuid
+  locationId  String   @db.Uuid
+  cashierId   String   @db.Uuid
+  status      String   @default("REGISTERED")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime
+
+  @@unique([deviceId, localSaleId])
+  @@index([locationId, createdAt])
+  @@index([shiftId, status])
+}
+
+model PosDevice {
+  id                        String                      @id @db.Uuid
+  code                      String                      @unique
+  locationId                String                      @db.Uuid
+  active                    Boolean                     @default(true)
+  createdAt                 DateTime                    @default(now())
+  Location                  Location                    @relation(fields: [locationId], references: [id])
+  PosFinancialCorrection    PosFinancialCorrection[]
+  PosManualDiscountApproval PosManualDiscountApproval[]
+  PosOfflineAuthorization   PosOfflineAuthorization[]
+  PosOfflineTransaction     PosOfflineTransaction[]
+  PosSale                   PosSale[]
+  PosShift                  PosShift[]
+}
+
+model PosExchange {
+  id                String    @id @db.Uuid
+  returnId          String    @unique @db.Uuid
+  replacementSaleId String    @unique @db.Uuid
+  idempotencyKey    String    @unique
+  approvedById      String    @db.Uuid
+  createdAt         DateTime  @default(now())
+  PosSale           PosSale   @relation(fields: [replacementSaleId], references: [id])
+  PosReturn         PosReturn @relation(fields: [returnId], references: [id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PosExchangeAttempt {
+  id                                                  String                     @id @db.Uuid
+  originalSaleId                                      String                     @db.Uuid
+  deviceId                                            String                     @db.Uuid
+  shiftId                                             String                     @db.Uuid
+  locationId                                          String                     @db.Uuid
+  registeredById                                      String                     @db.Uuid
+  payloadHash                                         String
+  payload                                             Json
+  status                                              String                     @default("REGISTERED")
+  paymentState                                        String                     @default("UNCONFIRMED")
+  resolutionReason                                    String?
+  resolvedById                                        String?                    @db.Uuid
+  resolvedAt                                          DateTime?
+  createdAt                                           DateTime                   @default(now())
+  updatedAt                                           DateTime
+  reversalStatus                                      String                     @default("NONE")
+  reversalRequestedById                               String?                    @db.Uuid
+  reversalRequestedAt                                 DateTime?
+  reversalRequestReason                               String?                    @db.VarChar(500)
+  reversalApprovedById                                String?                    @db.Uuid
+  reversalApprovedAt                                  DateTime?
+  reversalConfirmedById                               String?                    @db.Uuid
+  reversalConfirmedAt                                 DateTime?
+  reversalEvidenceReference                           String?                    @db.VarChar(200)
+  paymentAuthorizedById                               String?                    @db.Uuid
+  paymentAuthorizedAt                                 DateTime?
+  paymentConfirmedById                                String?                    @db.Uuid
+  paymentConfirmedAt                                  DateTime?
+  reversalApprovalEvidence                            String?                    @db.VarChar(200)
+  reversalExecutionById                               String?                    @db.Uuid
+  reversalExecutionAt                                 DateTime?
+  User_PosExchangeAttempt_paymentAuthorizedByIdToUser User?                      @relation("PosExchangeAttempt_paymentAuthorizedByIdToUser", fields: [paymentAuthorizedById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "r103d24_exchange_payment_authorizer_fk")
+  User_PosExchangeAttempt_paymentConfirmedByIdToUser  User?                      @relation("PosExchangeAttempt_paymentConfirmedByIdToUser", fields: [paymentConfirmedById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "r103d24_exchange_payment_confirmer_fk")
+  User_PosExchangeAttempt_reversalApprovedByIdToUser  User?                      @relation("PosExchangeAttempt_reversalApprovedByIdToUser", fields: [reversalApprovedById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "r103d24_exchange_reversal_approver_fk")
+  User_PosExchangeAttempt_reversalConfirmedByIdToUser User?                      @relation("PosExchangeAttempt_reversalConfirmedByIdToUser", fields: [reversalConfirmedById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "r103d24_exchange_reversal_confirmer_fk")
+  User_PosExchangeAttempt_reversalRequestedByIdToUser User?                      @relation("PosExchangeAttempt_reversalRequestedByIdToUser", fields: [reversalRequestedById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "r103d24_exchange_reversal_requester_fk")
+  User_PosExchangeAttempt_reversalExecutionByIdToUser User?                      @relation("PosExchangeAttempt_reversalExecutionByIdToUser", fields: [reversalExecutionById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "r103d24_reversal_execution_operator_fk")
+  PosFinancialCorrection                              PosFinancialCorrection[]
+  PosPaymentReconciliation                            PosPaymentReconciliation[]
+
+  @@index([deviceId, status])
+  @@index([locationId, reversalStatus])
+  @@index([locationId, status])
+  @@index([shiftId, status])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PosFinancialCorrection {
+  id                                              String                               @id @db.Uuid
+  investigationId                                 String                               @db.Uuid
+  refundAttemptId                                 String?                              @db.Uuid
+  exchangeAttemptId                               String?                              @db.Uuid
+  locationId                                      String                               @db.Uuid
+  originalShiftId                                 String                               @db.Uuid
+  originalDeviceId                                String                               @db.Uuid
+  payloadHash                                     String
+  correctionType                                  String                               @db.VarChar(40)
+  amount                                          Decimal                              @db.Decimal(12, 2)
+  evidenceReference                               String                               @db.VarChar(200)
+  reason                                          String                               @db.VarChar(1000)
+  status                                          String                               @default("PENDING")
+  submittedById                                   String                               @db.Uuid
+  submittedAt                                     DateTime                             @default(now())
+  reviewedById                                    String?                              @db.Uuid
+  reviewedAt                                      DateTime?
+  reviewNote                                      String?                              @db.VarChar(1000)
+  updatedAt                                       DateTime
+  PosDevice                                       PosDevice                            @relation(fields: [originalDeviceId], references: [id], onUpdate: Restrict, map: "r103d24_correction_device_fk")
+  PosExchangeAttempt                              PosExchangeAttempt?                  @relation(fields: [exchangeAttemptId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "r103d24_correction_exchange_fk")
+  PosPaymentReconciliation                        PosPaymentReconciliation             @relation(fields: [investigationId], references: [id], onUpdate: Restrict, map: "r103d24_correction_investigation_fk")
+  Location                                        Location                             @relation(fields: [locationId], references: [id], onUpdate: Restrict, map: "r103d24_correction_location_fk")
+  PosRefundAttempt                                PosRefundAttempt?                    @relation(fields: [refundAttemptId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "r103d24_correction_refund_fk")
+  User_PosFinancialCorrection_reviewedByIdToUser  User?                                @relation("PosFinancialCorrection_reviewedByIdToUser", fields: [reviewedById], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "r103d24_correction_reviewer_fk")
+  PosShift                                        PosShift                             @relation(fields: [originalShiftId], references: [id], onUpdate: Restrict, map: "r103d24_correction_shift_fk")
+  User_PosFinancialCorrection_submittedByIdToUser User                                 @relation("PosFinancialCorrection_submittedByIdToUser", fields: [submittedById], references: [id], onUpdate: Restrict, map: "r103d24_correction_submitter_fk")
+  PosFinancialCorrectionClosure                   PosFinancialCorrectionClosure?
+  PosFinancialCorrectionEconomicEvent             PosFinancialCorrectionEconomicEvent?
+  PosFinancialCorrectionExecution                 PosFinancialCorrectionExecution?
+  PosFinancialCorrectionPosting                   PosFinancialCorrectionPosting?
+  PosFinancialCorrectionRelease                   PosFinancialCorrectionRelease?
+
+  @@index([exchangeAttemptId, status])
+  @@index([investigationId, status])
+  @@index([locationId, status, submittedAt])
+  @@index([refundAttemptId, status])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PosFinancialCorrectionClosure {
+  id                              String                          @id @db.Uuid
+  correctionId                    String                          @unique @db.Uuid
+  executionId                     String                          @unique @db.Uuid
+  postingId                       String                          @unique @db.Uuid
+  locationId                      String                          @db.Uuid
+  amount                          Decimal                         @db.Decimal(12, 2)
+  authorizedById                  String                          @db.Uuid
+  authorizedAt                    DateTime                        @default(now())
+  closureNote                     String                          @db.VarChar(1000)
+  User                            User                            @relation(fields: [authorizedById], references: [id], onUpdate: Restrict, map: "r103d24_closure_actor_fk")
+  PosFinancialCorrection          PosFinancialCorrection          @relation(fields: [correctionId], references: [id], onUpdate: Restrict, map: "r103d24_closure_correction_fk")
+  PosFinancialCorrectionExecution PosFinancialCorrectionExecution @relation(fields: [executionId], references: [id], onUpdate: Restrict, map: "r103d24_closure_execution_fk")
+  Location                        Location                        @relation(fields: [locationId], references: [id], onUpdate: Restrict, map: "r103d24_closure_location_fk")
+  PosFinancialCorrectionPosting   PosFinancialCorrectionPosting   @relation(fields: [postingId], references: [id], onUpdate: Restrict, map: "r103d24_closure_posting_fk")
+  PosFinancialCorrectionRelease   PosFinancialCorrectionRelease?
+
+  @@index([locationId, authorizedAt])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PosFinancialCorrectionEconomicEvent {
+  id                              String                          @id @db.Uuid
+  correctionId                    String                          @unique @db.Uuid
+  executionId                     String                          @unique @db.Uuid
+  locationId                      String                          @db.Uuid
+  originalShiftId                 String                          @db.Uuid
+  economicEventAt                 DateTime
+  direction                       String                          @db.VarChar(16)
+  amount                          Decimal                         @db.Decimal(12, 2)
+  cashAmount                      Decimal                         @db.Decimal(12, 2)
+  cardAmount                      Decimal                         @db.Decimal(12, 2)
+  otherAmount                     Decimal                         @db.Decimal(12, 2)
+  evidenceReference               String                          @db.VarChar(200)
+  evidenceNote                    String                          @db.VarChar(1000)
+  recordedById                    String                          @db.Uuid
+  recordedAt                      DateTime                        @default(now())
+  PosFinancialCorrection          PosFinancialCorrection          @relation(fields: [correctionId], references: [id], onUpdate: NoAction, map: "PosCorrectionEconomicEvent_correction_fkey")
+  PosFinancialCorrectionExecution PosFinancialCorrectionExecution @relation(fields: [executionId], references: [id], onUpdate: NoAction, map: "PosCorrectionEconomicEvent_execution_fkey")
+  Location                        Location                        @relation(fields: [locationId], references: [id], onUpdate: NoAction, map: "PosCorrectionEconomicEvent_location_fkey")
+  User                            User                            @relation(fields: [recordedById], references: [id], onUpdate: NoAction, map: "PosCorrectionEconomicEvent_recorder_fkey")
+  PosShift                        PosShift                        @relation(fields: [originalShiftId], references: [id], onUpdate: NoAction, map: "PosCorrectionEconomicEvent_shift_fkey")
+
+  @@index([locationId, economicEventAt], map: "PosCorrectionEconomicEvent_location_date_idx")
+  @@index([originalShiftId], map: "PosCorrectionEconomicEvent_shift_idx")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PosFinancialCorrectionExecution {
+  id                                  String                               @id @db.Uuid
+  correctionId                        String                               @unique @db.Uuid
+  locationId                          String                               @db.Uuid
+  amount                              Decimal                              @db.Decimal(12, 2)
+  executionType                       String                               @db.VarChar(40)
+  evidenceReference                   String                               @db.VarChar(200)
+  evidenceNote                        String                               @db.VarChar(1000)
+  debitAccountCode                    String                               @db.VarChar(32)
+  creditAccountCode                   String                               @db.VarChar(32)
+  postingBatchId                      String                               @unique @db.Uuid
+  recordedById                        String                               @db.Uuid
+  recordedAt                          DateTime                             @default(now())
+  PosFinancialCorrectionClosure       PosFinancialCorrectionClosure?
+  PosFinancialCorrectionEconomicEvent PosFinancialCorrectionEconomicEvent?
+  User                                User                                 @relation(fields: [recordedById], references: [id], onUpdate: Restrict, map: "r103d24_correction_execution_actor_fk")
+  FinancePostingBatch                 FinancePostingBatch                  @relation(fields: [postingBatchId], references: [id], onUpdate: Restrict, map: "r103d24_correction_execution_batch_fk")
+  PosFinancialCorrection              PosFinancialCorrection               @relation(fields: [correctionId], references: [id], onUpdate: Restrict, map: "r103d24_correction_execution_correction_fk")
+  PosFinancialCorrectionPosting       PosFinancialCorrectionPosting?
+
+  @@index([locationId, recordedAt])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PosFinancialCorrectionPosting {
+  id                              String                          @id @db.Uuid
+  correctionId                    String                          @unique @db.Uuid
+  executionId                     String                          @unique @db.Uuid
+  postingBatchId                  String                          @unique @db.Uuid
+  journalId                       String                          @unique @db.Uuid
+  locationId                      String                          @db.Uuid
+  amount                          Decimal                         @db.Decimal(12, 2)
+  postedById                      String                          @db.Uuid
+  postedAt                        DateTime                        @default(now())
+  postingNote                     String                          @db.VarChar(1000)
+  PosFinancialCorrectionClosure   PosFinancialCorrectionClosure?
+  User                            User                            @relation(fields: [postedById], references: [id], onUpdate: Restrict, map: "r103d24_posting_actor_fk")
+  FinancePostingBatch             FinancePostingBatch             @relation(fields: [postingBatchId], references: [id], onUpdate: Restrict, map: "r103d24_posting_batch_fk")
+  PosFinancialCorrection          PosFinancialCorrection          @relation(fields: [correctionId], references: [id], onUpdate: Restrict, map: "r103d24_posting_correction_fk")
+  PosFinancialCorrectionExecution PosFinancialCorrectionExecution @relation(fields: [executionId], references: [id], onUpdate: Restrict, map: "r103d24_posting_execution_fk")
+  FinanceJournal                  FinanceJournal                  @relation(fields: [journalId], references: [id], onUpdate: Restrict, map: "r103d24_posting_journal_fk")
+  Location                        Location                        @relation(fields: [locationId], references: [id], onUpdate: Restrict, map: "r103d24_posting_location_fk")
+
+  @@index([locationId, postedAt])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PosFinancialCorrectionRelease {
+  id                            String                        @id @db.Uuid
+  correctionId                  String                        @unique @db.Uuid
+  closureId                     String                        @unique @db.Uuid
+  locationId                    String                        @db.Uuid
+  amount                        Decimal                       @db.Decimal(12, 2)
+  releasedById                  String                        @db.Uuid
+  releasedAt                    DateTime                      @default(now())
+  releaseNote                   String                        @db.VarChar(1000)
+  PosFinancialCorrectionClosure PosFinancialCorrectionClosure @relation(fields: [closureId], references: [id], onUpdate: Restrict)
+  PosFinancialCorrection        PosFinancialCorrection        @relation(fields: [correctionId], references: [id], onUpdate: Restrict)
+  Location                      Location                      @relation(fields: [locationId], references: [id], onUpdate: Restrict)
+  User                          User                          @relation(fields: [releasedById], references: [id], onUpdate: Restrict)
+
+  @@index([locationId, releasedAt])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PosFinancialHistorySeal {
+  entityType String
+  entityId   String   @db.Uuid
+  sealedAt   DateTime @default(now())
+
+  @@id([entityType, entityId])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PosManualDiscountAllocation {
+  id                        String                     @id @db.Uuid
+  saleId                    String                     @db.Uuid
+  saleLineId                String                     @unique @db.Uuid
+  variantId                 String                     @db.Uuid
+  locationId                String                     @db.Uuid
+  cashierId                 String                     @db.Uuid
+  approvalId                String?                    @db.Uuid
+  quantity                  Int
+  discountKind              String
+  discountValue             Decimal                    @db.Decimal(12, 2)
+  grossAmount               Decimal                    @db.Decimal(12, 2)
+  clearanceAmount           Decimal                    @db.Decimal(12, 2)
+  manualDiscountAmount      Decimal                    @db.Decimal(12, 2)
+  netAmount                 Decimal                    @db.Decimal(12, 2)
+  reason                    String
+  createdAt                 DateTime                   @default(now())
+  PosManualDiscountApproval PosManualDiscountApproval? @relation(fields: [approvalId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "r11_allocation_approval_fk")
+  User                      User                       @relation(fields: [cashierId], references: [id], onUpdate: Restrict, map: "r11_allocation_cashier_fk")
+  PosSaleLine               PosSaleLine                @relation(fields: [saleLineId], references: [id], onUpdate: Restrict, map: "r11_allocation_line_fk")
+  Location                  Location                   @relation(fields: [locationId], references: [id], onUpdate: Restrict, map: "r11_allocation_location_fk")
+  PosSale                   PosSale                    @relation(fields: [saleId], references: [id], onUpdate: Restrict, map: "r11_allocation_sale_fk")
+  ProductVariant            ProductVariant             @relation(fields: [variantId], references: [id], onUpdate: Restrict, map: "r11_allocation_variant_fk")
+
+  @@index([approvalId])
+  @@index([cashierId, createdAt])
+  @@index([locationId, createdAt])
+  @@index([saleId])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PosManualDiscountApproval {
+  id                                                String                        @id @db.Uuid
+  locationId                                        String                        @db.Uuid
+  deviceId                                          String                        @db.Uuid
+  shiftId                                           String                        @db.Uuid
+  localSaleId                                       String                        @db.Uuid
+  cashierId                                         String                        @db.Uuid
+  approvedById                                      String                        @db.Uuid
+  cartHash                                          String
+  discountKind                                      String
+  discountValue                                     Decimal                       @db.Decimal(12, 2)
+  baseAmount                                        Decimal                       @db.Decimal(12, 2)
+  approvedAmount                                    Decimal                       @db.Decimal(12, 2)
+  reason                                            String
+  createdAt                                         DateTime                      @default(now())
+  expiresAt                                         DateTime
+  consumedAt                                        DateTime?
+  consumedSaleId                                    String?                       @unique @db.Uuid
+  PosManualDiscountAllocation                       PosManualDiscountAllocation[]
+  User_PosManualDiscountApproval_cashierIdToUser    User                          @relation("PosManualDiscountApproval_cashierIdToUser", fields: [cashierId], references: [id], onUpdate: Restrict, map: "r11_approval_cashier_fk")
+  PosDevice                                         PosDevice                     @relation(fields: [deviceId], references: [id], onUpdate: Restrict, map: "r11_approval_device_fk")
+  Location                                          Location                      @relation(fields: [locationId], references: [id], onUpdate: Restrict, map: "r11_approval_location_fk")
+  User_PosManualDiscountApproval_approvedByIdToUser User                          @relation("PosManualDiscountApproval_approvedByIdToUser", fields: [approvedById], references: [id], onUpdate: Restrict, map: "r11_approval_manager_fk")
+  PosSale                                           PosSale?                      @relation(fields: [consumedSaleId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "r11_approval_sale_fk")
+  PosShift                                          PosShift                      @relation(fields: [shiftId], references: [id], onUpdate: Restrict, map: "r11_approval_shift_fk")
+
+  @@index([approvedById, createdAt])
+  @@index([deviceId, localSaleId])
+  @@index([expiresAt, consumedAt])
+  @@index([locationId, createdAt])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PosOfflineAllocation {
+  id                      String                  @id @db.Uuid
+  authorizationId         String                  @db.Uuid
+  variantId               String                  @db.Uuid
+  allocatedQty            Int
+  consumedQty             Int                     @default(0)
+  releasedQty             Int                     @default(0)
+  authorizedPrice         Decimal                 @db.Decimal(12, 2)
+  authorizedCost          Decimal?                @db.Decimal(12, 2)
+  createdAt               DateTime                @default(now())
+  updatedAt               DateTime
+  PosOfflineAuthorization PosOfflineAuthorization @relation(fields: [authorizationId], references: [id])
+  ProductVariant          ProductVariant          @relation(fields: [variantId], references: [id], onUpdate: NoAction, map: "offline_allocation_variant_fk")
+
+  @@unique([authorizationId, variantId])
+  @@index([variantId])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PosOfflineAuthorization {
+  id                                                String                        @id @db.Uuid
+  deviceId                                          String                        @db.Uuid
+  locationId                                        String                        @db.Uuid
+  shiftId                                           String                        @db.Uuid
+  cashierId                                         String                        @db.Uuid
+  issuedById                                        String                        @db.Uuid
+  status                                            PosOfflineAuthorizationStatus @default(ISSUED)
+  issuedAt                                          DateTime                      @default(now())
+  expiresAt                                         DateTime
+  reconciledAt                                      DateTime?
+  reconciledById                                    String?                       @db.Uuid
+  authorizationHash                                 String
+  reconciliationNote                                String?
+  createdAt                                         DateTime                      @default(now())
+  updatedAt                                         DateTime
+  PosOfflineAllocation                              PosOfflineAllocation[]
+  User_PosOfflineAuthorization_cashierIdToUser      User                          @relation("PosOfflineAuthorization_cashierIdToUser", fields: [cashierId], references: [id], onUpdate: NoAction, map: "offline_authorization_cashier_fk")
+  PosDevice                                         PosDevice                     @relation(fields: [deviceId], references: [id], onUpdate: NoAction, map: "offline_authorization_device_fk")
+  User_PosOfflineAuthorization_issuedByIdToUser     User                          @relation("PosOfflineAuthorization_issuedByIdToUser", fields: [issuedById], references: [id], onUpdate: NoAction, map: "offline_authorization_issuer_fk")
+  Location                                          Location                      @relation(fields: [locationId], references: [id], onUpdate: NoAction, map: "offline_authorization_location_fk")
+  User_PosOfflineAuthorization_reconciledByIdToUser User?                         @relation("PosOfflineAuthorization_reconciledByIdToUser", fields: [reconciledById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "offline_authorization_reconciler_fk")
+  PosShift                                          PosShift                      @relation(fields: [shiftId], references: [id], onUpdate: NoAction, map: "offline_authorization_shift_fk")
+  PosOfflineException                               PosOfflineException[]
+  PosOfflineTransaction                             PosOfflineTransaction[]
+
+  @@index([deviceId, status])
+  @@index([expiresAt, status])
+  @@index([locationId, status])
+  @@index([shiftId, status])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PosOfflineException {
+  id                      String                    @id @db.Uuid
+  authorizationId         String                    @db.Uuid
+  locationId              String                    @db.Uuid
+  deviceId                String                    @db.Uuid
+  localSaleId             String                    @db.Uuid
+  sequence                Int
+  payloadHash             String
+  payload                 Json
+  reason                  String
+  status                  PosOfflineExceptionStatus @default(OPEN)
+  attempts                Int                       @default(1)
+  firstReceivedAt         DateTime                  @default(now())
+  lastReceivedAt          DateTime                  @default(now())
+  resolvedAt              DateTime?
+  resolvedById            String?                   @db.Uuid
+  resolutionNote          String?
+  acceptedSaleId          String?                   @db.Uuid
+  PosSale                 PosSale?                  @relation(fields: [acceptedSaleId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "PosOfflineException_acceptedSale_fkey")
+  PosOfflineAuthorization PosOfflineAuthorization   @relation(fields: [authorizationId], references: [id], onUpdate: NoAction, map: "PosOfflineException_authorization_fkey")
+
+  @@unique([authorizationId, localSaleId, payloadHash])
+  @@index([authorizationId, status])
+  @@index([deviceId, localSaleId])
+  @@index([locationId, status, lastReceivedAt])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PosOfflineTransaction {
+  id                      String                      @id @db.Uuid
+  authorizationId         String                      @db.Uuid
+  deviceId                String                      @db.Uuid
+  localSaleId             String                      @db.Uuid
+  saleId                  String?                     @unique @db.Uuid
+  sequence                Int
+  soldAt                  DateTime
+  receivedAt              DateTime                    @default(now())
+  acceptedAt              DateTime?
+  payloadHash             String
+  payload                 Json
+  cashTotal               Decimal                     @db.Decimal(12, 2)
+  status                  PosOfflineTransactionStatus @default(RECEIVED)
+  exceptionReason         String?
+  PosOfflineAuthorization PosOfflineAuthorization     @relation(fields: [authorizationId], references: [id])
+  PosDevice               PosDevice                   @relation(fields: [deviceId], references: [id], onUpdate: NoAction, map: "offline_transaction_device_fk")
+  PosSale                 PosSale?                    @relation(fields: [saleId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "offline_transaction_sale_fk")
+
+  @@unique([authorizationId, sequence])
+  @@unique([deviceId, localSaleId])
+  @@index([authorizationId, status])
+  @@index([receivedAt, status])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PosPaymentReconciliation {
+  id                                                    String                   @id @db.Uuid
+  kind                                                  String                   @db.VarChar(32)
+  refundAttemptId                                       String?                  @db.Uuid
+  exchangeAttemptId                                     String?                  @db.Uuid
+  locationId                                            String                   @db.Uuid
+  deviceId                                              String                   @db.Uuid
+  shiftId                                               String                   @db.Uuid
+  paymentOperatorId                                     String                   @db.Uuid
+  payloadHash                                           String
+  amount                                                Decimal                  @db.Decimal(12, 2)
+  originalStatus                                        String
+  originalPaymentState                                  String
+  originalReversalStatus                                String?
+  proposedOutcome                                       String                   @db.VarChar(32)
+  evidenceReference                                     String                   @db.VarChar(200)
+  reason                                                String                   @db.VarChar(500)
+  executionAbandoned                                    Boolean                  @default(false)
+  status                                                String                   @default("PENDING")
+  submittedById                                         String                   @db.Uuid
+  submittedAt                                           DateTime                 @default(now())
+  reviewedById                                          String?                  @db.Uuid
+  reviewedAt                                            DateTime?
+  reviewNote                                            String?                  @db.VarChar(1000)
+  updatedAt                                             DateTime
+  PosFinancialCorrection                                PosFinancialCorrection[]
+  PosExchangeAttempt                                    PosExchangeAttempt?      @relation(fields: [exchangeAttemptId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "r103d24_reconciliation_exchange_fk")
+  User_PosPaymentReconciliation_paymentOperatorIdToUser User                     @relation("PosPaymentReconciliation_paymentOperatorIdToUser", fields: [paymentOperatorId], references: [id], onUpdate: Restrict, map: "r103d24_reconciliation_operator_fk")
+  PosRefundAttempt                                      PosRefundAttempt?        @relation(fields: [refundAttemptId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "r103d24_reconciliation_refund_fk")
+  User_PosPaymentReconciliation_reviewedByIdToUser      User?                    @relation("PosPaymentReconciliation_reviewedByIdToUser", fields: [reviewedById], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "r103d24_reconciliation_reviewer_fk")
+  User_PosPaymentReconciliation_submittedByIdToUser     User                     @relation("PosPaymentReconciliation_submittedByIdToUser", fields: [submittedById], references: [id], onUpdate: Restrict, map: "r103d24_reconciliation_submitter_fk")
+
+  @@index([exchangeAttemptId, status])
+  @@index([locationId, status])
+  @@index([refundAttemptId, status])
+  @@index([shiftId, status])
+  @@index([submittedAt])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PosRefundAttempt {
+  id                                         String                     @id @db.Uuid
+  returnId                                   String                     @db.Uuid
+  locationId                                 String                     @db.Uuid
+  deviceId                                   String                     @db.Uuid
+  shiftId                                    String                     @db.Uuid
+  registeredById                             String                     @db.Uuid
+  amount                                     Decimal                    @db.Decimal(12, 2)
+  method                                     PosTenderType
+  payload                                    Json
+  payloadHash                                String
+  status                                     String                     @default("REGISTERED")
+  paymentState                               String                     @default("UNCONFIRMED")
+  settlementId                               String?                    @unique @db.Uuid
+  resolutionReason                           String?
+  resolvedById                               String?                    @db.Uuid
+  resolvedAt                                 DateTime?
+  createdAt                                  DateTime                   @default(now())
+  updatedAt                                  DateTime
+  evidenceReference                          String?                    @db.VarChar(200)
+  authorizedById                             String?                    @db.Uuid
+  authorizedAt                               DateTime?
+  confirmedById                              String?                    @db.Uuid
+  confirmedAt                                DateTime?
+  PosFinancialCorrection                     PosFinancialCorrection[]
+  PosPaymentReconciliation                   PosPaymentReconciliation[]
+  PosReturn                                  PosReturn                  @relation(fields: [returnId], references: [id], onUpdate: NoAction, map: "PosRefundAttempt_return_fk")
+  PosRefundSettlement                        PosRefundSettlement?       @relation(fields: [settlementId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "PosRefundAttempt_settlement_fk")
+  User_PosRefundAttempt_authorizedByIdToUser User?                      @relation("PosRefundAttempt_authorizedByIdToUser", fields: [authorizedById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "r103d24_refund_authorizer_fk")
+  User_PosRefundAttempt_confirmedByIdToUser  User?                      @relation("PosRefundAttempt_confirmedByIdToUser", fields: [confirmedById], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "r103d24_refund_confirmer_fk")
+
+  @@index([deviceId, status])
+  @@index([locationId, status])
+  @@index([returnId, status])
+  @@index([shiftId, status])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model PosRefundSettlement {
+  id               String            @id @db.Uuid
+  returnId         String            @db.Uuid
+  idempotencyKey   String            @unique
+  method           PosTenderType
+  amount           Decimal           @db.Decimal(12, 2)
+  reference        String?
+  settledById      String            @db.Uuid
+  settledAt        DateTime          @default(now())
+  payoutShiftId    String?           @db.Uuid
+  PosRefundAttempt PosRefundAttempt?
+  PosShift         PosShift?         @relation(fields: [payoutShiftId], references: [id], onDelete: Restrict)
+  PosReturn        PosReturn         @relation(fields: [returnId], references: [id])
+
+  @@index([payoutShiftId, settledAt])
+  @@index([returnId, settledAt])
+}
+
+model PosReturn {
+  id                  String                @id @db.Uuid
+  saleId              String                @db.Uuid
+  locationId          String                @db.Uuid
+  idempotencyKey      String                @unique
+  status              PosReturnStatus       @default(APPROVED)
+  reason              String
+  approvedById        String                @db.Uuid
+  createdAt           DateTime              @default(now())
+  PosExchange         PosExchange?
+  PosRefundAttempt    PosRefundAttempt[]
+  PosRefundSettlement PosRefundSettlement[]
+  Location            Location              @relation(fields: [locationId], references: [id])
+  PosSale             PosSale               @relation(fields: [saleId], references: [id])
+  PosReturnLine       PosReturnLine[]
+
+  @@index([saleId, createdAt])
+}
+
+model PosReturnLine {
+  id           String    @id @db.Uuid
+  returnId     String    @db.Uuid
+  variantId    String    @db.Uuid
+  quantity     Int
+  quarantined  Boolean   @default(false)
+  refundAmount Decimal   @db.Decimal(12, 2)
+  PosReturn    PosReturn @relation(fields: [returnId], references: [id])
+
+  @@unique([returnId, variantId])
+}
+
+model PosSale {
+  id                          String                        @id @db.Uuid
+  deviceId                    String                        @db.Uuid
+  localSaleId                 String
+  payloadHash                 String
+  locationId                  String                        @db.Uuid
+  shiftId                     String                        @db.Uuid
+  cashierId                   String                        @db.Uuid
+  status                      PosSaleStatus
+  soldAt                      DateTime
+  syncedAt                    DateTime                      @default(now())
+  total                       Decimal                       @db.Decimal(12, 2)
+  conflictReason              String?
+  PosClearanceAllocation      PosClearanceAllocation[]
+  PosExchange                 PosExchange?
+  PosManualDiscountAllocation PosManualDiscountAllocation[]
+  PosManualDiscountApproval   PosManualDiscountApproval?
+  PosOfflineException         PosOfflineException[]
+  PosOfflineTransaction       PosOfflineTransaction?
+  PosReturn                   PosReturn[]
+  User                        User                          @relation(fields: [cashierId], references: [id])
+  PosDevice                   PosDevice                     @relation(fields: [deviceId], references: [id])
+  Location                    Location                      @relation(fields: [locationId], references: [id])
+  PosShift                    PosShift                      @relation(fields: [shiftId], references: [id])
+  PosSaleLine                 PosSaleLine[]
+  PosSaleTender               PosSaleTender[]
+
+  @@unique([deviceId, localSaleId])
+  @@index([locationId, soldAt])
+}
+
+model PosSaleLine {
+  id                          String                       @id @db.Uuid
+  saleId                      String                       @db.Uuid
+  variantId                   String                       @db.Uuid
+  quantity                    Int
+  unitPrice                   Decimal                      @db.Decimal(12, 2)
+  unitCostAtSale              Decimal?                     @db.Decimal(12, 2)
+  PosClearanceAllocation      PosClearanceAllocation?
+  PosManualDiscountAllocation PosManualDiscountAllocation?
+  PosSale                     PosSale                      @relation(fields: [saleId], references: [id])
+  ProductVariant              ProductVariant               @relation(fields: [variantId], references: [id])
+}
+
+model PosSaleTender {
+  id        String        @id @db.Uuid
+  saleId    String        @db.Uuid
+  type      PosTenderType
+  amount    Decimal       @db.Decimal(12, 2)
+  reference String?
+  PosSale   PosSale       @relation(fields: [saleId], references: [id])
+}
+
+model PosShift {
+  id                                  String                                @id @db.Uuid
+  deviceId                            String                                @db.Uuid
+  locationId                          String                                @db.Uuid
+  cashierId                           String                                @db.Uuid
+  status                              PosShiftStatus                        @default(OPEN)
+  openingCash                         Decimal                               @db.Decimal(12, 2)
+  closingCash                         Decimal?                              @db.Decimal(12, 2)
+  openedAt                            DateTime                              @default(now())
+  closedAt                            DateTime?
+  PosCashDenominationCount            PosCashDenominationCount?
+  PosCashHandover                     PosCashHandover?
+  PosFinancialCorrection              PosFinancialCorrection[]
+  PosFinancialCorrectionEconomicEvent PosFinancialCorrectionEconomicEvent[]
+  PosManualDiscountApproval           PosManualDiscountApproval[]
+  PosOfflineAuthorization             PosOfflineAuthorization[]
+  PosRefundSettlement                 PosRefundSettlement[]
+  PosSale                             PosSale[]
+  User                                User                                  @relation(fields: [cashierId], references: [id])
+  PosDevice                           PosDevice                             @relation(fields: [deviceId], references: [id])
+  Location                            Location                              @relation(fields: [locationId], references: [id])
+
+  @@index([deviceId, status])
+}
+
+model PosShiftClosingSnapshot {
+  id                String   @id @db.Uuid
+  shiftId           String   @unique @db.Uuid
+  locationId        String   @db.Uuid
+  deviceId          String   @db.Uuid
+  cashierId         String   @db.Uuid
+  openingCash       Decimal  @db.Decimal(12, 2)
+  cashSales         Decimal  @db.Decimal(12, 2)
+  cardSales         Decimal  @db.Decimal(12, 2)
+  otherSales        Decimal  @db.Decimal(12, 2)
+  expectedCash      Decimal  @db.Decimal(12, 2)
+  countedCash       Decimal  @db.Decimal(12, 2)
+  variance          Decimal  @db.Decimal(12, 2)
+  drawerAdjustment  Decimal  @default(0) @db.Decimal(12, 2)
+  approvedMovements Int      @default(0)
+  acceptedSales     Int
+  conflictedSales   Int
+  closedAt          DateTime
+  createdAt         DateTime @default(now())
+  exchangeCredit    Decimal  @default(0) @db.Decimal(12, 2)
+
+  @@index([locationId, closedAt])
+}
+
+model PriceChangeRequest {
+  id            String    @id @db.Uuid
+  variantId     String    @db.Uuid
+  proposedPrice Decimal   @db.Decimal(12, 2)
+  reason        String
+  requestedById String    @db.Uuid
+  reviewedById  String?   @db.Uuid
+  status        String    @default("PENDING")
+  createdAt     DateTime  @default(now())
+  reviewedAt    DateTime?
+}
+
+model PromotionRedemption {
+  id             String   @id @db.Uuid
+  promotionId    String   @db.Uuid
+  saleId         String   @db.Uuid
+  customerId     String?  @db.Uuid
+  discountAmount Decimal  @db.Decimal(12, 2)
+  createdAt      DateTime @default(now())
+
+  @@unique([promotionId, saleId])
+  @@index([customerId, createdAt])
+}
+
+model PurchaseOrderLine {
+  id            String        @id @db.Uuid
+  orderId       String        @db.Uuid
+  variantId     String        @db.Uuid
+  orderedQty    Int
+  receivedQty   Int           @default(0)
+  unitCost      Decimal       @db.Decimal(12, 2)
+  PurchaseOrder PurchaseOrder @relation(fields: [orderId], references: [id])
+
+  @@unique([orderId, variantId])
+}
+
+model RefundRecord {
+  id            String             @id @db.Uuid
+  returnId      String             @unique @db.Uuid
+  locationId    String             @db.Uuid
+  amount        Decimal            @db.Decimal(12, 2)
+  method        String
+  status        RefundRecordStatus @default(REQUESTED)
+  reference     String?
+  requestedById String             @db.Uuid
+  reviewedById  String?            @db.Uuid
+  settledById   String?            @db.Uuid
+  createdAt     DateTime           @default(now())
+  reviewedAt    DateTime?
+  settledAt     DateTime?
+
+  @@index([locationId, status, createdAt])
+}
+
+model ReplenishmentRequest {
+  id            String              @id @db.Uuid
+  sourceId      String              @db.Uuid
+  destinationId String              @db.Uuid
+  variantId     String              @db.Uuid
+  quantity      Int
+  status        ReplenishmentStatus @default(REQUESTED)
+  note          String?
+  requestedById String              @db.Uuid
+  transferId    String?             @db.Uuid
+  createdAt     DateTime            @default(now())
+  reviewedAt    DateTime?
+
+  @@index([destinationId, status])
+}
+
+model RetailCustomer {
+  id                String              @id @db.Uuid
+  phone             String              @unique
+  name              String
+  email             String?
+  consentMarketing  Boolean             @default(false)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime
+  LoyaltyAdjustment LoyaltyAdjustment[]
+  LoyaltyEntry      LoyaltyEntry[]
+  LoyaltyRedemption LoyaltyRedemption[]
+}
+
+model RetailPromotion {
+  id          String          @id @db.Uuid
+  code        String          @unique
+  title       String
+  type        String
+  value       Decimal         @db.Decimal(12, 2)
+  startsAt    DateTime
+  endsAt      DateTime
+  status      PromotionStatus @default(DRAFT)
+  createdById String          @db.Uuid
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime
+}
+
+model Role {
+  id        String     @id @db.Uuid
+  code      String     @unique
+  name      String
+  createdAt DateTime   @default(now())
+  UserRole  UserRole[]
+}
+
+model SaleCustomerLink {
+  saleId     String   @id @db.Uuid
+  customerId String   @db.Uuid
+  linkedById String   @db.Uuid
+  linkedAt   DateTime @default(now())
+
+  @@index([customerId, linkedAt])
+}
+
+model SettlementBatch {
+  id                 String            @id @db.Uuid
+  locationId         String            @db.Uuid
+  provider           String            @db.VarChar(100)
+  statementReference String            @db.VarChar(200)
+  statementDate      DateTime
+  createdById        String            @db.Uuid
+  createdAt          DateTime          @default(now())
+  SettlementEntry    SettlementEntry[]
+
+  @@unique([locationId, provider, statementReference])
+}
+
+model SettlementEntry {
+  id                String                @id @db.Uuid
+  batchId           String                @db.Uuid
+  externalId        String                @db.VarChar(200)
+  terminalReference String                @db.VarChar(200)
+  grossAmount       Decimal               @db.Decimal(12, 2)
+  feeAmount         Decimal               @db.Decimal(12, 2)
+  netAmount         Decimal               @db.Decimal(12, 2)
+  status            SettlementMatchStatus @default(UNMATCHED)
+  matchedTenderId   String?               @unique @db.Uuid
+  reviewNote        String?               @db.VarChar(1000)
+  reviewedById      String?               @db.Uuid
+  createdAt         DateTime              @default(now())
+  SettlementBatch   SettlementBatch       @relation(fields: [batchId], references: [id])
+
+  @@unique([batchId, externalId])
+  @@index([status, terminalReference])
+}
+
+model StockAvailabilitySnapshot {
+  id                String   @id @db.Uuid
+  batchId           String   @db.Uuid
+  locationId        String   @db.Uuid
+  variantId         String   @db.Uuid
+  capturedAt        DateTime @default(now())
+  onHand            Int
+  quarantined       Int
+  reservedOnline    Int
+  reservedReplenish Int
+  safetyBuffer      Int
+  available         Int
+
+  @@unique([batchId, locationId, variantId])
+  @@index([batchId])
+  @@index([locationId, variantId, capturedAt])
+}
+
+model StockCount {
+  id             String           @id @db.Uuid
+  locationId     String           @db.Uuid
+  reference      String           @unique
+  status         CountStatus      @default(OPEN)
+  createdAt      DateTime         @default(now())
+  postedAt       DateTime?
+  StockCountLine StockCountLine[]
+}
+
+model StockCountLine {
+  id          String     @id @db.Uuid
+  countId     String     @db.Uuid
+  variantId   String     @db.Uuid
+  expectedQty Int
+  countedQty  Int
+  StockCount  StockCount @relation(fields: [countId], references: [id])
+
+  @@unique([countId, variantId])
+}
+
+model StockReservation {
+  id             String             @id @db.Uuid
+  locationId     String             @db.Uuid
+  variantId      String             @db.Uuid
+  purpose        ReservationPurpose
+  status         ReservationStatus  @default(ACTIVE)
+  quantity       Int
+  referenceId    String
+  expiresAt      DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime
+  Location       Location           @relation(fields: [locationId], references: [id])
+  ProductVariant ProductVariant     @relation(fields: [variantId], references: [id])
+
+  @@index([referenceId, status])
+}
+
+model StockTransferReceipt {
+  id             String        @id @db.Uuid
+  transferId     String        @db.Uuid
+  variantId      String        @db.Uuid
+  receivedQty    Int
+  damagedQty     Int
+  idempotencyKey String
+  actorId        String        @db.Uuid
+  createdAt      DateTime      @default(now())
+  StockTransfer  StockTransfer @relation(fields: [transferId], references: [id])
+
+  @@unique([transferId, variantId, idempotencyKey])
+  @@index([transferId, createdAt])
+}
+
+model SupplierInvoice {
+  id              String                @id @db.Uuid
+  purchaseOrderId String                @db.Uuid
+  supplierId      String                @db.Uuid
+  warehouseId     String                @db.Uuid
+  invoiceNumber   String                @db.VarChar(120)
+  invoiceDate     DateTime
+  totalAmount     Decimal               @db.Decimal(14, 2)
+  status          SupplierInvoiceStatus @default(DRAFT)
+  note            String                @db.VarChar(1000)
+  createdById     String                @db.Uuid
+  reviewedById    String?               @db.Uuid
+  reviewedAt      DateTime?
+  createdAt       DateTime              @default(now())
+
+  @@unique([supplierId, invoiceNumber])
+  @@index([warehouseId, status])
+}
+
+model SupplierPayableEvent {
+  id                String   @id @db.Uuid
+  supplierInvoiceId String   @db.Uuid
+  warehouseId       String   @db.Uuid
+  kind              String   @db.VarChar(24)
+  amount            Decimal  @db.Decimal(14, 2)
+  reference         String   @db.VarChar(160)
+  idempotencyKey    String   @unique @db.VarChar(160)
+  note              String   @db.VarChar(1000)
+  createdById       String   @db.Uuid
+  createdAt         DateTime @default(now())
+
+  @@index([supplierInvoiceId, createdAt])
+  @@index([warehouseId, createdAt])
+}
+
+model SupplierPaymentRequest {
+  id             String    @id @db.Uuid
+  invoiceId      String    @db.Uuid
+  warehouseId    String    @db.Uuid
+  amount         Decimal   @db.Decimal(14, 2)
+  reference      String    @db.VarChar(160)
+  idempotencyKey String    @unique @db.VarChar(160)
+  status         String    @default("PENDING") @db.VarChar(24)
+  note           String    @db.VarChar(500)
+  requestedById  String    @db.Uuid
+  reviewedById   String?   @db.Uuid
+  reviewedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([invoiceId, status])
+  @@index([warehouseId, createdAt])
+}
+
+model SupplierPaymentSettlement {
+  id               String   @id @db.Uuid
+  paymentRequestId String   @unique @db.Uuid
+  invoiceId        String   @db.Uuid
+  warehouseId      String   @db.Uuid
+  amount           Decimal  @db.Decimal(14, 2)
+  settledAt        DateTime
+  bankReference    String   @db.VarChar(160)
+  evidenceNote     String   @db.VarChar(1000)
+  recordedById     String   @db.Uuid
+  createdAt        DateTime @default(now())
+
+  @@index([invoiceId, settledAt])
+  @@index([warehouseId, settledAt])
+}
+
+model SupplierSettlementReview {
+  id                String                   @id @db.Uuid
+  settlementId      String                   @unique @db.Uuid
+  warehouseId       String                   @db.Uuid
+  decision          SettlementReviewDecision
+  evidenceReference String                   @db.VarChar(200)
+  note              String                   @db.VarChar(1000)
+  reviewerId        String                   @db.Uuid
+  reviewedAt        DateTime                 @default(now())
+
+  @@index([warehouseId, reviewedAt])
+}
+
+model User {
+  id                                                                        String                                @id @db.Uuid
+  email                                                                     String                                @unique
+  name                                                                      String
+  passwordHash                                                              String
+  status                                                                    UserStatus                            @default(ACTIVE)
+  createdAt                                                                 DateTime                              @default(now())
+  updatedAt                                                                 DateTime
+  AuditLog                                                                  AuditLog[]
+  HqClosingEscalation                                                       HqClosingEscalation[]
+  HqCorrectiveAction                                                        HqCorrectiveAction[]
+  PosCashDenominationCount                                                  PosCashDenominationCount[]
+  PosCashHandover_PosCashHandover_acknowledgedByIdToUser                    PosCashHandover[]                     @relation("PosCashHandover_acknowledgedByIdToUser")
+  PosCashHandover_PosCashHandover_submittedByIdToUser                       PosCashHandover[]                     @relation("PosCashHandover_submittedByIdToUser")
+  PosExchangeAttempt_PosExchangeAttempt_paymentAuthorizedByIdToUser         PosExchangeAttempt[]                  @relation("PosExchangeAttempt_paymentAuthorizedByIdToUser")
+  PosExchangeAttempt_PosExchangeAttempt_paymentConfirmedByIdToUser          PosExchangeAttempt[]                  @relation("PosExchangeAttempt_paymentConfirmedByIdToUser")
+  PosExchangeAttempt_PosExchangeAttempt_reversalApprovedByIdToUser          PosExchangeAttempt[]                  @relation("PosExchangeAttempt_reversalApprovedByIdToUser")
+  PosExchangeAttempt_PosExchangeAttempt_reversalConfirmedByIdToUser         PosExchangeAttempt[]                  @relation("PosExchangeAttempt_reversalConfirmedByIdToUser")
+  PosExchangeAttempt_PosExchangeAttempt_reversalRequestedByIdToUser         PosExchangeAttempt[]                  @relation("PosExchangeAttempt_reversalRequestedByIdToUser")
+  PosExchangeAttempt_PosExchangeAttempt_reversalExecutionByIdToUser         PosExchangeAttempt[]                  @relation("PosExchangeAttempt_reversalExecutionByIdToUser")
+  PosFinancialCorrection_PosFinancialCorrection_reviewedByIdToUser          PosFinancialCorrection[]              @relation("PosFinancialCorrection_reviewedByIdToUser")
+  PosFinancialCorrection_PosFinancialCorrection_submittedByIdToUser         PosFinancialCorrection[]              @relation("PosFinancialCorrection_submittedByIdToUser")
+  PosFinancialCorrectionClosure                                             PosFinancialCorrectionClosure[]
+  PosFinancialCorrectionEconomicEvent                                       PosFinancialCorrectionEconomicEvent[]
+  PosFinancialCorrectionExecution                                           PosFinancialCorrectionExecution[]
+  PosFinancialCorrectionPosting                                             PosFinancialCorrectionPosting[]
+  PosFinancialCorrectionRelease                                             PosFinancialCorrectionRelease[]
+  PosManualDiscountAllocation                                               PosManualDiscountAllocation[]
+  PosManualDiscountApproval_PosManualDiscountApproval_cashierIdToUser       PosManualDiscountApproval[]           @relation("PosManualDiscountApproval_cashierIdToUser")
+  PosManualDiscountApproval_PosManualDiscountApproval_approvedByIdToUser    PosManualDiscountApproval[]           @relation("PosManualDiscountApproval_approvedByIdToUser")
+  PosOfflineAuthorization_PosOfflineAuthorization_cashierIdToUser           PosOfflineAuthorization[]             @relation("PosOfflineAuthorization_cashierIdToUser")
+  PosOfflineAuthorization_PosOfflineAuthorization_issuedByIdToUser          PosOfflineAuthorization[]             @relation("PosOfflineAuthorization_issuedByIdToUser")
+  PosOfflineAuthorization_PosOfflineAuthorization_reconciledByIdToUser      PosOfflineAuthorization[]             @relation("PosOfflineAuthorization_reconciledByIdToUser")
+  PosPaymentReconciliation_PosPaymentReconciliation_paymentOperatorIdToUser PosPaymentReconciliation[]            @relation("PosPaymentReconciliation_paymentOperatorIdToUser")
+  PosPaymentReconciliation_PosPaymentReconciliation_reviewedByIdToUser      PosPaymentReconciliation[]            @relation("PosPaymentReconciliation_reviewedByIdToUser")
+  PosPaymentReconciliation_PosPaymentReconciliation_submittedByIdToUser     PosPaymentReconciliation[]            @relation("PosPaymentReconciliation_submittedByIdToUser")
+  PosRefundAttempt_PosRefundAttempt_authorizedByIdToUser                    PosRefundAttempt[]                    @relation("PosRefundAttempt_authorizedByIdToUser")
+  PosRefundAttempt_PosRefundAttempt_confirmedByIdToUser                     PosRefundAttempt[]                    @relation("PosRefundAttempt_confirmedByIdToUser")
+  PosSale                                                                   PosSale[]
+  PosShift                                                                  PosShift[]
+  StockMovement                                                             StockMovement[]
+  UserLocation                                                              UserLocation[]
+  UserRole                                                                  UserRole[]
+}
+
+model UserLocation {
+  userId     String   @db.Uuid
+  locationId String   @db.Uuid
+  Location   Location @relation(fields: [locationId], references: [id])
+  User       User     @relation(fields: [userId], references: [id])
+
+  @@id([userId, locationId])
+}
+
+model UserRole {
+  userId String @db.Uuid
+  roleId String @db.Uuid
+  Role   Role   @relation(fields: [roleId], references: [id])
+  User   User   @relation(fields: [userId], references: [id])
+
+  @@id([userId, roleId])
+}
 
 enum LocationType {
-  CENTRAL_WAREHOUSE
-  RETAIL_BRANCH
-}
-
-enum ChannelType {
-  ONLINE_STORE
-  BRANCH_POS
-}
-
-enum Role {
-  SUPER_ADMIN
-  BUSINESS_OWNER
-  WAREHOUSE_MANAGER
-  INVENTORY_STAFF
-  BRANCH_MANAGER
-  CASHIER
-  ECOMMERCE_MANAGER
-  FULFILLMENT_STAFF
-  FINANCE_MANAGER
-  CUSTOMER_SUPPORT
-  MARKETING_MANAGER
+  WAREHOUSE
+  BRANCH
+  ONLINE
 }
 
 enum TransferStatus {
   REQUESTED
   APPROVED
   PICKING
-  DISPATCHED_IN_TRANSIT
+  DISPATCHED
+  PARTIALLY_RECEIVED
   RECEIVED
-  DISCREPANCY_FLAGGED
+  CANCELLED
+  SHORTAGE_CLOSED
+}
+
+enum CashReconciliationStatus {
+  SUBMITTED
+  APPROVED
+  DISPUTED
+}
+
+enum CountStatus {
+  OPEN
+  POSTED
   CANCELLED
 }
 
-enum OrderFulfillmentStatus {
-  AWAITING_CONFIRMATION
-  CONFIRMED
-  ALLOCATED
-  PICKING
-  PACKED
-  READY_FOR_DISPATCH
-  SHIPPED
-  OUT_FOR_DELIVERY
-  DELIVERED
-  FAILED_DELIVERY
-  RTO
-  CANCELLED
-  CLOSED
-}
-
-enum PaymentStatus {
+enum DrawerMovementStatus {
   PENDING
-  AUTHORIZED
-  PAID
-  FAILED
-  REFUNDED
-  COD_PENDING_COLLECTION
-  COD_REMITTED
-}
-
-enum ExchangeStatus {
-  REQUESTED
   APPROVED
   REJECTED
-  PICKUP_SCHEDULED
-  RECEIVED
-  REPLACEMENT_SHIPPED
-  COMPLETED
 }
 
-enum ReturnRequestType {
-  EXCHANGE
-  REFUND
+enum DrawerMovementType {
+  CASH_IN
+  CASH_OUT
+  PETTY_CASH
+  CASH_REFUND
+  BANK_DEPOSIT
 }
 
-enum ReturnStatus {
-  REQUESTED
-  ELIGIBLE_APPROVED
-  INSPECTION_PENDING
-  RESTOCKED
-  EXCHANGE_ALLOCATED
-  REFUND_APPROVED
-  QUARANTINED
-  REJECTED
-}
-
-enum ConditionGrade {
-  GRADE_A_MINT
-  GRADE_B_MINOR_SCUFF
-  GRADE_C_DAMAGED_SOLE
-}
-
-enum OutboxStatus {
-  PENDING
-  PROCESSING
-  PUBLISHED
-  DEAD_LETTER
-}
-
-enum ReplenishmentAlertStatus {
+enum FinanceExceptionCaseStatus {
   OPEN
-  TRANSFER_SUGGESTED
-  PO_SUGGESTED
+  INVESTIGATING
   RESOLVED
   DISMISSED
 }
 
-// ==========================================
-// 2. CORE BUSINESS & LOCATION ENTITIES
-// ==========================================
-
-model Location {
-  id        String       @id @default(uuid())
-  code      String       @unique // e.g., "CW-KHI-01", "RET-KHI-01"
-  name      String       // "Karachi Central Warehouse", "Clifton Branch"
-  type      LocationType @default(RETAIL_BRANCH)
-  city      String       @default("Karachi")
-  address   String
-  phone     String
-  timings   String?
-  isActive  Boolean      @default(true)
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
-
-  staffUsers          StaffUser[]
-  stockBalances       StockBalance[]
-  stockMovements      StockMovement[]
-  outgoingTransfers   StockTransfer[]      @relation("SourceLocation")
-  incomingTransfers   StockTransfer[]      @relation("DestinationLocation")
-  ordersFulfilled     Order[]              @relation("FulfillmentLocation")
-  posReceipts         PosReceipt[]
-  purchaseOrders      PurchaseOrder[]
-  branchShifts        BranchShift[]
-  replenishmentAlerts ReplenishmentAlert[]
+enum FinanceJournalStatus {
+  POSTED
+  REVERSED
 }
 
-model StaffUser {
-  id           String    @id @default(uuid())
-  name         String
-  email        String    @unique
-  passwordHash String
-  role         Role      @default(CASHIER)
-  locationId   String?
-  location     Location? @relation(fields: [locationId], references: [id])
-  isActive     Boolean   @default(true)
-  lastLoginAt  DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-
-  auditLogs    AuditLog[]
-  posReceipts  PosReceipt[]
-  branchShifts BranchShift[]
+enum OnlineOrderStatus {
+  PLACED
+  CONFIRMED
+  DISPATCHED
+  DELIVERED
+  CANCELLED
 }
 
-// ==========================================
-// 3. CATALOG & VARIANTS
-// ==========================================
-
-model Product {
-  id          String   @id @default(uuid())
-  name        String
-  slug        String   @unique
-  category    String   // 'men', 'women', 'kids', 'accessories'
-  subCategory String   // 'formal', 'casual', 'loafers', 'sneakers', 'peshawari'
-  brand       String   @default("Royal Step")
-  basePrice   Float
-  salePrice   Float?
-  costPrice   Float    @default(0) // COGS calculation
-  material    String
-  sole        String?
-  description String   @db.Text
-  images      String[]
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  variants ProductVariant[]
-  reviews  ProductReview[]
+enum OnlinePaymentMethod {
+  COD
+  CARD
+  EASYPAISA
+  JAZZCASH
 }
 
-model ProductVariant {
-  id        String   @id @default(uuid())
-  sku       String   @unique
-  barcode   String?  @unique
-  sizeEU    Int
-  sizeUK    Float?
-  color     String
-  productId String
-  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
-
-  stockBalances       StockBalance[]
-  stockMovements      StockMovement[]
-  transferItems       StockTransferItem[]
-  poItems             PurchaseOrderItem[]
-  orderItems          OrderItem[]
-  replenishmentAlerts ReplenishmentAlert[]
+enum OnlinePaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
 }
 
-// ==========================================
-// 4. MULTI-LOCATION INVENTORY & LEDGER
-// ==========================================
-
-model StockBalance {
-  id         String         @id @default(uuid())
-  locationId String
-  location   Location       @relation(fields: [locationId], references: [id], onDelete: Cascade)
-  variantId  String
-  variant    ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
-
-  onHand           Int      @default(0) // Physical count in location
-  reservedOnline   Int      @default(0) // Reserved for pending online orders
-  reservedTransfer Int      @default(0) // Committed to branch replenishment
-  damaged          Int      @default(0) // Quarantined
-  safetyBuffer     Int      @default(0) // Minimum threshold alert level
-  updatedAt        DateTime @updatedAt
-
-  @@unique([locationId, variantId])
+enum PaymentEvidenceKind {
+  CASH_COUNT
+  TERMINAL_RECEIPT
+  BANK_REFERENCE
+  OTHER
 }
 
-model StockMovement {
-  id          String         @id @default(uuid())
-  variantId   String
-  variant     ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
-  locationId  String
-  location    Location       @relation(fields: [locationId], references: [id], onDelete: Cascade)
-  change      Int            // +/- quantity
-  reason      String         // "SUPPLIER_GRN", "ONLINE_FULFILLMENT", "POS_SALE", "TRANSFER_DISPATCH", "TRANSFER_RECEIVE", "RETURN_RESTOCK"
-  referenceId String?
-  actorEmail  String
-  createdAt   DateTime       @default(now())
+enum PaymentExceptionStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  VOIDED
 }
 
-// ==========================================
-// 5. PROCUREMENT & GOODS RECEIVING NOTE (GRN)
-// ==========================================
-
-model Supplier {
-  id             String          @id @default(uuid())
-  name           String
-  contactPerson  String?
-  phone          String
-  email          String?
-  address        String?
-  city           String          @default("Karachi")
-  purchaseOrders PurchaseOrder[]
-  createdAt      DateTime        @default(now())
+enum PosOfflineAuthorizationStatus {
+  ISSUED
+  RECONCILING
+  RECONCILED
+  SUSPENDED
 }
 
-model PurchaseOrder {
-  id         String   @id @default(uuid())
-  poNumber   String   @unique
-  supplierId String
-  supplier   Supplier @relation(fields: [supplierId], references: [id])
-  locationId String   // Receiving Warehouse
-  location   Location @relation(fields: [locationId], references: [id])
-  status     String   @default("PENDING")
-  totalCost  Float    @default(0)
-  notes      String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-
-  items PurchaseOrderItem[]
+enum PosOfflineExceptionStatus {
+  OPEN
+  RESOLVED
 }
 
-model PurchaseOrderItem {
-  id               String         @id @default(uuid())
-  purchaseOrderId  String
-  purchaseOrder    PurchaseOrder  @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
-  variantId        String
-  variant          ProductVariant @relation(fields: [variantId], references: [id])
-  quantityOrdered  Int
-  quantityReceived Int            @default(0)
-  unitCost         Float
+enum PosOfflineTransactionStatus {
+  RECEIVED
+  ACCEPTED
+  EXCEPTION
 }
 
-// ==========================================
-// 6. WAREHOUSE-TO-BRANCH TRANSFER
-// ==========================================
-
-model StockTransfer {
-  id                    String         @id @default(uuid())
-  transferNumber        String         @unique
-  sourceLocationId      String
-  sourceLocation        Location       @relation("SourceLocation", fields: [sourceLocationId], references: [id])
-  destinationLocationId String
-  destinationLocation   Location       @relation("DestinationLocation", fields: [destinationLocationId], references: [id])
-  status                TransferStatus @default(REQUESTED)
-  notes                 String?
-  discrepancyNote       String?
-  requestedBy           String
-  approvedBy            String?
-  dispatchedAt          DateTime?
-  receivedAt            DateTime?
-  createdAt             DateTime       @default(now())
-  updatedAt             DateTime       @updatedAt
-
-  items StockTransferItem[]
+enum PosReturnStatus {
+  APPROVED
 }
 
-model StockTransferItem {
-  id               String         @id @default(uuid())
-  transferId       String
-  transfer         StockTransfer  @relation(fields: [transferId], references: [id], onDelete: Cascade)
-  variantId        String
-  variant          ProductVariant @relation(fields: [variantId], references: [id])
-  quantitySent     Int
-  quantityReceived Int?           // Variance tracking
+enum PosSaleStatus {
+  ACCEPTED
+  STOCK_CONFLICT
 }
 
-// ==========================================
-// 7. ONLINE ORDERS & E-COMMERCE
-// ==========================================
-
-model Order {
-  id                    String                 @id @default(uuid())
-  orderNumber           String                 @unique
-  channel               ChannelType            @default(ONLINE_STORE)
-  fulfillmentLocationId String?
-  fulfillmentLocation   Location?              @relation("FulfillmentLocation", fields: [fulfillmentLocationId], references: [id])
-
-  customerName String
-  phone        String
-  altPhone     String?
-  province     String  @default("Sindh")
-  city         String  @default("Karachi")
-  area         String
-  address      String
-  landmark     String?
-  notes        String?
-
-  paymentMethod     String                 // 'COD', 'CARD', 'EASYPAISA', 'JAZZCASH'
-  paymentStatus     PaymentStatus          @default(PENDING)
-  fulfillmentStatus OrderFulfillmentStatus @default(AWAITING_CONFIRMATION)
-
-  subtotal    Float
-  deliveryFee Float
-  discount    Float @default(0)
-  total       Float
-
-  itemSummary String @db.Text
-
-  // Leopards Courier Details
-  leopardCn       String?   @unique
-  leopardBookedAt DateTime?
-  codSettled      Boolean   @default(false)
-  codSettledAt    DateTime?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  items            OrderItem[]
-  returnRequests   ReturnRequest[]
-  exchangeRequests ExchangeRequest[]
+enum PosShiftStatus {
+  OPEN
+  CLOSED
 }
 
-model OrderItem {
-  id          String         @id @default(uuid())
-  orderId     String
-  order       Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  variantId   String
-  variant     ProductVariant @relation(fields: [variantId], references: [id])
-  productName String
-  sizeEU      Int
-  color       String
-  unitPrice   Float
-  costPrice   Float          @default(0)
-  quantity    Int
+enum PosTenderType {
+  CASH
+  CARD
+  OTHER
+  EXCHANGE_CREDIT
 }
 
-// ==========================================
-// 8. RETURNS & SIZE EXCHANGE (FLOW 4D)
-// ==========================================
-
-model ReturnRequest {
-  id            String            @id @default(uuid())
-  ticketNumber  String            @unique // e.g. "RET-9821"
-  orderId       String
-  order         Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  channel       ChannelType       @default(ONLINE_STORE)
-  customerName  String
-  phone         String
-  productName   String
-  currentSize   Int
-  requestedSize Int?
-  requestType   ReturnRequestType @default(EXCHANGE)
-  reason        String
-  status        ReturnStatus      @default(REQUESTED)
-
-  // Inspection & QC Fields (Flow 4D)
-  inspectorStaffId String?
-  conditionGrade   ConditionGrade?
-  inspectNotes     String?         @db.Text
-
-  // Exchange Replacement Details
-  replacementVariantId   String?
-  replacementOrderNumber String?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+enum PromotionStatus {
+  DRAFT
+  ACTIVE
+  DISABLED
 }
 
-model ExchangeRequest {
-  id            String         @id @default(uuid())
-  orderId       String
-  order         Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  customerName  String
-  phone         String
-  currentSize   Int
-  requestedSize Int
-  productName   String
-  reason        String
-  status        ExchangeStatus @default(REQUESTED)
-  internalNotes String?        @db.Text
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+enum PurchaseStatus {
+  DRAFT
+  SUBMITTED
+  RECEIVED
+  CANCELLED
 }
 
-// ==========================================
-// 9. PHYSICAL STORE POS & CASH REGISTERS
-// ==========================================
-
-model PosReceipt {
-  id              String    @id @default(uuid())
-  receiptNumber   String    @unique
-  offlineClientId String?   @unique
-  locationId      String
-  location        Location  @relation(fields: [locationId], references: [id])
-  staffUserId     String
-  staffUser       StaffUser @relation(fields: [staffUserId], references: [id])
-  cashierName     String
-
-  subtotal Float
-  discount Float @default(0)
-  total    Float
-
-  tenderType String // 'CASH', 'CARD', 'SPLIT'
-  cashAmount Float  @default(0)
-  cardAmount Float  @default(0)
-
-  itemsJson Json
-  syncedAt  DateTime @default(now())
-  createdAt DateTime @default(now())
+enum RefundRecordStatus {
+  REQUESTED
+  APPROVED
+  PAID
+  REJECTED
 }
 
-model BranchShift {
-  id          String    @id @default(uuid())
-  locationId  String
-  location    Location  @relation(fields: [locationId], references: [id])
-  staffUserId String
-  staffUser   StaffUser @relation(fields: [staffUserId], references: [id])
-  cashierName String
-
-  openingFloat     Float     @default(0)
-  totalCashSales   Float     @default(0)
-  totalCardSales   Float     @default(0)
-  expectedCash     Float     @default(0)
-  actualCashInTill Float?
-  variance         Float?
-
-  status   String    @default("OPEN")
-  openedAt DateTime  @default(now())
-  closedAt DateTime?
-  notes    String?
+enum ReplenishmentStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  FULFILLED
 }
 
-// ==========================================
-// 10. MARKETING, CMS & SETTINGS
-// ==========================================
-
-model Coupon {
-  id            String    @id @default(uuid())
-  code          String    @unique // e.g., "EID2026", "WELCOME10"
-  discountType  String    // "PERCENT" | "FIXED"
-  discountValue Float
-  minOrderValue Float     @default(0)
-  usageLimit    Int?
-  usageCount    Int       @default(0)
-  expiresAt     DateTime?
-  isActive      Boolean   @default(true)
+enum ReservationPurpose {
+  ONLINE_ORDER
+  BRANCH_REPLENISHMENT
 }
 
-model ProductReview {
-  id           String   @id @default(uuid())
-  productId    String
-  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  customerName String
-  rating       Int      @default(5)
-  comment      String   @db.Text
-  isApproved   Boolean  @default(false)
-  createdAt    DateTime @default(now())
+enum ReservationStatus {
+  ACTIVE
+  CONSUMED
+  RELEASED
+  EXPIRED
 }
 
-model StoreSetting {
-  id                    String   @id @default("default")
-  brandName             String   @default("Royal Step")
-  tagline               String   @default("Handcrafted Pure Leather Footwear")
-  supportEmail          String   @default("support@royalstep.pk")
-  supportPhone          String   @default("+92 21 35890000")
-  whatsappNumber        String   @default("923001234567")
-  freeShippingThreshold Float    @default(4999)
-  flatShippingRate      Float    @default(200)
-  heroHeading           String   @default("Step Into Pure Handcrafted Luxury")
-  heroSubheading        String   @default("Double-sole Kaptaans, classic Oxfords, and loafers built for all-day comfort.")
-  leopardsApiKey        String?
-  leopardsApiPassword   String?
-  updatedAt             DateTime @updatedAt
+enum SettlementMatchStatus {
+  UNMATCHED
+  MATCHED
+  AMBIGUOUS
+  DISPUTED
 }
 
-model AuditLog {
-  id          String     @id @default(uuid())
-  staffUserId String?
-  staffUser   StaffUser? @relation(fields: [staffUserId], references: [id], onDelete: SetNull)
-  action      String
-  entity      String
-  entityId    String?
-  oldValue    String?    @db.Text
-  newValue    String?    @db.Text
-  ipAddress   String?
-  createdAt   DateTime   @default(now())
+enum SettlementReviewDecision {
+  VERIFIED
+  DISPUTED
 }
 
-// ==========================================
-// 11. TRANSACTIONAL OUTBOX & EVENT AUDIT
-// ==========================================
-
-model OutboxEvent {
-  id               String       @id @default(uuid())
-  idempotencyKey   String       @unique
-  aggregateType    String       // "ORDER", "TRANSFER", "POS_SALE", "INVENTORY"
-  aggregateId      String       // e.g., OrderId, TransferNumber, ReceiptNumber
-  eventType        String       // e.g., "INVENTORY.TRANSFER_DISPATCHED"
-  sourceApp        String       // "STORE_1_POS", "CENTRAL_WMS", "STOREFRONT"
-  sourceLocationId String?
-  payload          Json         // Full snapshot of event payload
-  retryCount       Int          @default(0)
-  errorMessage     String?      @db.Text
-  status           OutboxStatus @default(PENDING)
-  createdAt        DateTime     @default(now())
-  processedAt      DateTime?
-
-  @@index([status, createdAt])
-  @@index([aggregateType, aggregateId])
+enum StockMovementType {
+  OPENING_BALANCE
+  SUPPLIER_RECEIPT
+  SALE
+  SALE_RETURN
+  RESERVATION
+  RESERVATION_RELEASE
+  TRANSFER_DISPATCH
+  TRANSFER_RECEIPT
+  ADJUSTMENT
+  QUARANTINE
+  QUARANTINE_RELEASE
 }
 
-model IdempotencyRecord {
-  key            String   @id // SHA256 / UUID supplied by client
-  resourcePath   String   // e.g., "/api/pos/sync"
-  responseStatus Int      // e.g., 200, 201
-  responseBody   Json     // Cached JSON response for duplicate requests
-  createdAt      DateTime @default(now())
-  expiresAt      DateTime // TTL 72 hours
+enum SupplierInvoiceStatus {
+  DRAFT
+  REVIEWED
+  DISPUTED
 }
 
-// ==========================================
-// 12. REPLENISHMENT THRESHOLD ALERTS
-// ==========================================
-
-model ReplenishmentAlert {
-  id               String                   @id @default(uuid())
-  locationId       String
-  location         Location                 @relation(fields: [locationId], references: [id])
-  variantId        String
-  variant          ProductVariant           @relation(fields: [variantId], references: [id])
-  currentOnHand    Int
-  minimumThreshold Int
-  suggestedAction  String                   // "INTERNAL_TRANSFER" | "PROCUREMENT_PO"
-  status           ReplenishmentAlertStatus @default(OPEN)
-  linkedReference  String?                  // TransferNumber or PONumber
-  createdAt        DateTime                 @default(now())
-  updatedAt        DateTime                 @updatedAt
-
-  @@unique([locationId, variantId, status])
+enum UserStatus {
+  ACTIVE
+  DISABLED
 }

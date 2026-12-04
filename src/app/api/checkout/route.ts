@@ -1,213 +1,188 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { LocationType, ChannelType, PaymentStatus, OrderFulfillmentStatus } from '@prisma/client';
+import { LocationType, OnlinePaymentMethod } from '@prisma/client';
+import crypto from 'crypto';
 
 export async function POST(req: Request) {
   try {
-    const idempotencyKey = req.headers.get('x-idempotency-key') || `CHK-${crypto.randomUUID()}`;
     const body = await req.json();
-    const { customer, items, paymentMethod, notes } = body;
+    const { customer, items, paymentMethod } = body;
 
-    if (!customer?.fullName || !customer?.phone || !customer?.address || !customer?.city) {
-      return NextResponse.json({ error: 'Incomplete delivery information.' }, { status: 400 });
+    if (!customer?.name || !customer?.phone || !customer?.address) {
+      return NextResponse.json(
+        { error: 'Customer name, phone, and delivery address are required.' },
+        { status: 400 }
+      );
     }
 
-    if (!items || items.length === 0) {
+    if (!items || !Array.isArray(items) || items.length === 0) {
       return NextResponse.json({ error: 'Cart is empty.' }, { status: 400 });
     }
 
-    // 1. Check Idempotency Record
-    const existingRecord = await prisma.idempotencyRecord.findUnique({
-      where: { key: idempotencyKey },
+    const idempotencyKey =
+      req.headers.get('x-idempotency-key') ||
+      `WEB-ORD-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+    const requestHash = crypto
+      .createHash('sha256')
+      .update(JSON.stringify(body))
+      .digest('hex');
+
+    // Return existing order if idempotency key was already processed
+    const existingOrder = await prisma.onlineOrder.findUnique({
+      where: { idempotencyKey },
+      include: { OnlineOrderLine: true },
     });
-    if (existingRecord) {
-      return NextResponse.json(existingRecord.responseBody, { status: existingRecord.responseStatus });
-    }
 
-    // 2. Locate Active Central Warehouse
-    const warehouse = await prisma.location.findFirst({
-      where: { type: LocationType.CENTRAL_WAREHOUSE, isActive: true },
-    });
-
-    if (!warehouse) {
-      return NextResponse.json({ error: 'Central Warehouse allocation system is offline.' }, { status: 500 });
-    }
-
-    // 3. Execute Atomic Transaction: Validate & Reserve Warehouse Stock
-    const result = await prisma.$transaction(async (tx) => {
-      let subtotal = 0;
-      const validatedItems: {
-        variantId: string;
-        productName: string;
-        sizeEU: number;
-        color: string;
-        unitPrice: number;
-        costPrice: number;
-        quantity: number;
-      }[] = [];
-
-      for (const item of items) {
-        // Query stock balance strictly locked for this warehouse
-        const balance = await tx.stockBalance.findUnique({
-          where: {
-            locationId_variantId: {
-              locationId: warehouse.id,
-              variantId: item.variantId,
-            },
-          },
-          include: {
-            variant: {
-              include: { product: true },
-            },
-          },
-        });
-
-        if (!balance) {
-          throw new Error(`Variant ${item.variantId} is not registered at the central warehouse.`);
-        }
-
-        // Available-To-Sell (ATS) = onHand - reservedOnline - reservedTransfer - damaged - safetyBuffer
-        const sellableStock =
-          balance.onHand -
-          balance.reservedOnline -
-          balance.reservedTransfer -
-          balance.damaged -
-          balance.safetyBuffer;
-
-        if (sellableStock < item.quantity) {
-          throw new Error(
-            `Insufficient warehouse stock for ${balance.variant.product.name} (EU ${balance.variant.sizeEU}). Only ${Math.max(
-              0,
-              sellableStock
-            )} available.`
-          );
-        }
-
-        const unitPrice = balance.variant.product.salePrice ?? balance.variant.product.basePrice;
-        const costPrice = balance.variant.product.costPrice ?? 0;
-        subtotal += unitPrice * item.quantity;
-
-        validatedItems.push({
-          variantId: balance.variant.id,
-          productName: balance.variant.product.name,
-          sizeEU: balance.variant.sizeEU,
-          color: balance.variant.color,
-          unitPrice,
-          costPrice,
-          quantity: item.quantity,
-        });
-
-        // Atomically increment online reservation (does not alter physical onHand until courier handover)
-        await tx.stockBalance.update({
-          where: { id: balance.id },
-          data: { reservedOnline: { increment: item.quantity } },
-        });
-
-        // Audit in Stock Movement Ledger
-        await tx.stockMovement.create({
-          data: {
-            variantId: balance.variant.id,
-            locationId: warehouse.id,
-            change: 0, // Physical stock remains on shelf
-            reason: `ONLINE_STOCK_RESERVATION_${idempotencyKey}`,
-            actorEmail: 'STOREFRONT_GUEST_CHECKOUT',
-          },
-        });
-      }
-
-      // Settings and Delivery Calculation
-      const settings = await tx.storeSetting.findUnique({ where: { id: 'default' } });
-      const freeThreshold = settings?.freeShippingThreshold ?? 4999;
-      const flatShipping = settings?.flatShippingRate ?? 200;
-      const deliveryFee = subtotal >= freeThreshold ? 0 : flatShipping;
-      const grandTotal = subtotal + deliveryFee;
-
-      const orderNumber = `RS-ON-${Math.floor(100000 + Math.random() * 900000)}`;
-      const itemSummary = validatedItems
-        .map((i) => `${i.productName} (EU ${i.sizeEU} × ${i.quantity})`)
-        .join(', ');
-
-      const order = await tx.order.create({
-        data: {
-          orderNumber,
-          channel: ChannelType.ONLINE_STORE,
-          fulfillmentLocationId: warehouse.id,
-          customerName: customer.fullName.trim(),
-          phone: customer.phone.trim(),
-          altPhone: customer.altPhone?.trim() || null,
-          province: customer.province || 'Sindh',
-          city: customer.city.trim(),
-          area: customer.area.trim(),
-          address: customer.address.trim(),
-          landmark: customer.landmark?.trim() || null,
-          notes: notes?.trim() || null,
-          paymentMethod: paymentMethod || 'COD',
-          paymentStatus: paymentMethod === 'COD' ? PaymentStatus.COD_PENDING_COLLECTION : PaymentStatus.PENDING,
-          fulfillmentStatus:
-            paymentMethod === 'COD'
-              ? OrderFulfillmentStatus.AWAITING_CONFIRMATION
-              : OrderFulfillmentStatus.CONFIRMED,
-          subtotal,
-          deliveryFee,
-          total: grandTotal,
-          itemSummary,
-          items: {
-            create: validatedItems.map((v) => ({
-              variantId: v.variantId,
-              productName: v.productName,
-              sizeEU: v.sizeEU,
-              color: v.color,
-              unitPrice: v.unitPrice,
-              costPrice: v.costPrice,
-              quantity: v.quantity,
+    if (existingOrder) {
+      return NextResponse.json(
+        {
+          success: true,
+          order: {
+            ...existingOrder,
+            subtotal: Number(existingOrder.subtotal),
+            shippingFee: Number(existingOrder.shippingFee),
+            total: Number(existingOrder.total),
+            OnlineOrderLine: existingOrder.OnlineOrderLine.map((line) => ({
+              ...line,
+              unitPrice: Number(line.unitPrice),
+              lineTotal: Number(line.unitPrice) * line.quantity,
             })),
           },
         },
+        { status: 200 }
+      );
+    }
+
+    const order = await prisma.$transaction(async (tx) => {
+      // 1. Locate active warehouse in Railway ERP
+      const warehouse = await tx.location.findFirstOrThrow({
+        where: { type: LocationType.WAREHOUSE, active: true },
       });
 
-      // Write Outbox Event for downstream systems
-      await tx.outboxEvent.create({
-        data: {
-          idempotencyKey: `ORDER-CREATED-${order.id}`,
-          aggregateType: 'ORDER',
-          aggregateId: order.orderNumber,
-          eventType: 'ORDER.CREATED_UNPAID',
-          sourceApp: 'ONLINE_STOREFRONT',
-          sourceLocationId: warehouse.id,
-          payload: {
-            orderId: order.id,
-            orderNumber: order.orderNumber,
-            total: order.total,
-            paymentMethod: order.paymentMethod,
+      let subtotal = 0;
+      const lineItemsToCreate: Array<{
+        id: string;
+        variantId: string;
+        quantity: number;
+        unitPrice: number;
+      }> = [];
+
+      // 2. Validate variants & atomically reserve online stock
+      for (const item of items) {
+        const quantity = Number(item.quantity) || 1;
+        if (quantity <= 0) {
+          throw new Error('Invalid item quantity.');
+        }
+
+        const variant = await tx.productVariant.findUniqueOrThrow({
+          where: { id: item.variantId },
+          include: { product: true },
+        });
+
+        if (!variant.active || !variant.product.active) {
+          throw new Error(`${variant.product.title} is currently unavailable.`);
+        }
+
+        const stock = await tx.stockBalance.findUnique({
+          where: {
+            locationId_variantId: {
+              locationId: warehouse.id,
+              variantId: variant.id,
+            },
           },
+        });
+
+        if (stock) {
+          const sellable =
+            stock.onHand -
+            stock.reservedOnline -
+            stock.reservedReplenish -
+            stock.reservedOffline -
+            stock.quarantined -
+            stock.safetyBuffer;
+
+          if (sellable < quantity) {
+            throw new Error(
+              `Insufficient stock for ${variant.product.title} (Size ${variant.size})`
+            );
+          }
+
+          await tx.stockBalance.update({
+            where: { id: stock.id },
+            data: { reservedOnline: { increment: quantity } },
+          });
+        }
+
+        const unitPrice = Number(variant.price);
+        subtotal += unitPrice * quantity;
+
+        lineItemsToCreate.push({
+          id: crypto.randomUUID(),
+          variantId: variant.id,
+          quantity,
+          unitPrice,
+        });
+      }
+
+      const shippingFee = subtotal >= 4999 ? 0 : 250;
+      const total = subtotal + shippingFee;
+      const orderNumber = `RS-ON-${Date.now().toString().slice(-6)}`;
+
+      // 3. Create OnlineOrder & OnlineOrderLine records in Railway ERP
+      const createdOrder = await tx.onlineOrder.create({
+        data: {
+          id: crypto.randomUUID(),
+          orderNumber,
+          idempotencyKey,
+          requestHash,
+          warehouseId: warehouse.id,
+          customerName: customer.name.trim(),
+          phone: customer.phone.trim(),
+          email: customer.email?.trim() || null,
+          address: customer.address.trim(),
+          city: customer.city?.trim() || 'Karachi',
+          paymentMethod:
+            paymentMethod === 'CARD'
+              ? OnlinePaymentMethod.CARD
+              : OnlinePaymentMethod.COD,
+          subtotal,
+          shippingFee,
+          total,
+          updatedAt: new Date(),
+          OnlineOrderLine: {
+            create: lineItemsToCreate,
+          },
+        },
+        include: {
+          OnlineOrderLine: true,
         },
       });
 
-      return order;
+      return createdOrder;
     });
 
-    const responsePayload = {
-      success: true,
-      orderNumber: result.orderNumber,
-      orderId: result.id,
-      paymentMethod: result.paymentMethod,
-      total: result.total,
-    };
-
-    // Cache idempotency response for 72 hours
-    await prisma.idempotencyRecord.create({
-      data: {
-        key: idempotencyKey,
-        resourcePath: '/api/checkout',
-        responseStatus: 201,
-        responseBody: responsePayload,
-        expiresAt: new Date(Date.now() + 72 * 3600 * 1000),
+    return NextResponse.json(
+      {
+        success: true,
+        order: {
+          ...order,
+          subtotal: Number(order.subtotal),
+          shippingFee: Number(order.shippingFee),
+          total: Number(order.total),
+          OnlineOrderLine: order.OnlineOrderLine.map((line) => ({
+            ...line,
+            unitPrice: Number(line.unitPrice),
+            lineTotal: Number(line.unitPrice) * line.quantity,
+          })),
+        },
       },
-    });
-
-    return NextResponse.json(responsePayload, { status: 201 });
+      { status: 201 }
+    );
   } catch (error: any) {
-    console.error('Checkout Reservation Error:', error);
-    return NextResponse.json({ error: error.message || 'Checkout failed.' }, { status: 400 });
+    console.error('Checkout error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to place order' },
+      { status: 400 }
+    );
   }
 }

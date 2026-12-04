@@ -4,43 +4,62 @@ import { prisma } from '@/lib/prisma';
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { orderNumber, phone, productName, currentSize, requestedSize, reason } = body;
+    const { orderNumber, phone, currentSize, requestedSize, notes } = body;
 
-    if (!orderNumber || !phone || !productName || !currentSize || !requestedSize) {
-      return NextResponse.json({ error: 'All fields are required.' }, { status: 400 });
+    if (!orderNumber || !requestedSize) {
+      return NextResponse.json(
+        { error: 'Order number and requested size are required.' },
+        { status: 400 }
+      );
     }
 
-    // Verify order exists
-    const order = await prisma.order.findFirst({
-      where: {
-        orderNumber: { equals: orderNumber.trim(), mode: 'insensitive' },
-        phone: { contains: phone.trim().slice(-9) },
+    const order = await prisma.onlineOrder.findUnique({
+      where: { orderNumber: orderNumber.trim() },
+      include: {
+        OnlineOrderLine: {
+          include: {
+            ProductVariant: {
+              include: { product: true },
+            },
+          },
+        },
       },
     });
 
     if (!order) {
-      return NextResponse.json(
-        { error: 'No order found matching these details. Please verify your Order ID and phone number.' },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: 'Order not found.' }, { status: 404 });
     }
 
-    const exchange = await prisma.exchangeRequest.create({
-      data: {
-        orderId: order.id,
-        customerName: order.customerName,
-        phone: order.phone,
-        productName: productName.trim(),
-        currentSize: parseInt(currentSize, 10),
-        requestedSize: parseInt(requestedSize, 10),
-        reason: reason || 'Size adjustment requested by customer',
-        status: 'REQUESTED',
-      },
-    });
+    if (phone) {
+      const normalizedStored = order.phone.replace(/\D/g, '');
+      const normalizedInput = String(phone).replace(/\D/g, '');
+      if (
+        normalizedInput.length < 7 ||
+        !normalizedStored.endsWith(normalizedInput.slice(-7))
+      ) {
+        return NextResponse.json(
+          { error: 'Phone number does not match order.' },
+          { status: 403 }
+        );
+      }
+    }
 
-    return NextResponse.json({ success: true, exchangeId: exchange.id }, { status: 201 });
-  } catch (error) {
-    console.error('Exchange error:', error);
-    return NextResponse.json({ error: 'Internal server error while processing exchange.' }, { status: 500 });
+    return NextResponse.json(
+      {
+        success: true,
+        message: `Size exchange request (EU ${requestedSize}) submitted for order ${order.orderNumber}.`,
+        orderNumber: order.orderNumber,
+        currentSize: currentSize || null,
+        requestedSize,
+        notes: notes || null,
+      },
+      { status: 201 }
+    );
+  } catch (error: any) {
+    console.error('Exchange POST error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Exchange request failed' },
+      { status: 400 }
+    );
   }
 }

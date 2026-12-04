@@ -1,51 +1,62 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
-// Typo normalization dictionary for local footwear terms
-function normalizeSearchTerm(term: string): string {
-  const t = term.toLowerCase().trim();
-  if (t.includes('peshawr') || t.includes('pashawari') || t.includes('chappal')) return 'peshawari';
-  if (t.includes('kaptan') || t.includes('kaptaan') || t.includes('captan')) return 'kaptaan';
-  if (t.includes('oxfrd')) return 'oxford';
-  if (t.includes('lofr') || t.includes('loafr')) return 'loafer';
-  return t;
-}
-
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const rawQuery = searchParams.get('q') || '';
-    const query = normalizeSearchTerm(rawQuery);
+    const q = searchParams.get('q')?.trim() || '';
 
-    if (!query || query.length < 2) {
+    if (!q) {
       return NextResponse.json([]);
     }
 
-    const matchedProducts = await prisma.product.findMany({
+    const products = await prisma.product.findMany({
       where: {
+        active: true,
         OR: [
-          { name: { contains: query, mode: 'insensitive' } },
-          { description: { contains: query, mode: 'insensitive' } },
-          { material: { contains: query, mode: 'insensitive' } },
-          { category: { contains: query, mode: 'insensitive' } },
-          { subCategory: { contains: query, mode: 'insensitive' } },
+          { title: { contains: q, mode: 'insensitive' } },
+          { description: { contains: q, mode: 'insensitive' } },
+          { Category: { name: { contains: q, mode: 'insensitive' } } },
+          {
+            variants: {
+              some: {
+                active: true,
+                OR: [
+                  { sku: { contains: q, mode: 'insensitive' } },
+                  { color: { contains: q, mode: 'insensitive' } },
+                ],
+              },
+            },
+          },
         ],
       },
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        category: true,
-        subCategory: true,
-        basePrice: true,
-        salePrice: true,
-        images: true,
+      include: {
+        Category: true,
+        Brand: true,
+        variants: {
+          where: { active: true },
+          orderBy: { price: 'asc' },
+          take: 1,
+        },
       },
-      take: 6,
+      take: 20,
     });
 
-    return NextResponse.json(matchedProducts);
-  } catch (error) {
-    return NextResponse.json({ error: 'Search failed' }, { status: 500 });
+    const formatted = products.map((product) => ({
+      ...product,
+      variants: product.variants.map((v) => ({
+        ...v,
+        price: Number(v.price),
+        cost: v.cost ? Number(v.cost) : null,
+      })),
+    }));
+
+    return NextResponse.json(formatted);
+  } catch (error: any) {
+    console.error('Search error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Search failed' },
+      { status: 500 }
+    );
   }
 }

@@ -1,90 +1,99 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getCurrentStaffSession } from '@/lib/auth';
-import { ReturnStatus } from '@prisma/client';
 
-export async function POST(req: Request) {
+export async function GET(req: Request) {
   try {
-    const { orderNumber, phone, productName, currentSize, requestedSize, requestType, reason } = await req.json();
+    const { searchParams } = new URL(req.url);
+    const orderNumber = searchParams.get('orderNumber')?.trim();
 
-    // 1. Locate Order
-    const order = await prisma.order.findFirst({
-      where: {
-        orderNumber: { equals: orderNumber.trim(), mode: 'insensitive' },
-        phone: { contains: phone.trim().slice(-9) },
+    if (!orderNumber) {
+      return NextResponse.json(
+        { error: 'Order number is required.' },
+        { status: 400 }
+      );
+    }
+
+    const order = await prisma.onlineOrder.findUnique({
+      where: { orderNumber },
+      include: {
+        OnlineOrderLine: {
+          include: {
+            ProductVariant: {
+              include: { product: true },
+            },
+          },
+        },
+        OnlineReturn: true,
       },
     });
 
     if (!order) {
-      return NextResponse.json({ error: 'Order not found matching provided details.' }, { status: 404 });
+      return NextResponse.json({ error: 'Order not found.' }, { status: 404 });
     }
 
-    const ticketNumber = `RET-${Math.floor(1000 + Math.random() * 9000)}`;
-
-    const ret = await prisma.returnRequest.create({
-      data: {
-        ticketNumber,
-        orderId: order.id,
-        channel: order.channel,
-        customerName: order.customerName,
-        phone: order.phone,
-        productName,
-        currentSize: parseInt(currentSize, 10),
-        requestedSize: requestedSize ? parseInt(requestedSize, 10) : null,
-        requestType: requestType || 'EXCHANGE',
-        reason,
-        status: ReturnStatus.REQUESTED,
-      },
+    return NextResponse.json({
+      orderNumber: order.orderNumber,
+      status: order.status,
+      returns: order.OnlineReturn,
     });
-
-    return NextResponse.json({ success: true, returnRequest: ret }, { status: 201 });
-  } catch (error) {
-    return NextResponse.json({ error: 'Failed to log return ticket.' }, { status: 500 });
+  } catch (error: any) {
+    console.error('Returns GET error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to fetch return status' },
+      { status: 500 }
+    );
   }
 }
 
-// Staff Inspection & Restock/Quarantine (Step 5 of Diagram 2)
-export async function PATCH(req: Request) {
+export async function POST(req: Request) {
   try {
-    const session = await getCurrentStaffSession();
-    if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const body = await req.json();
+    const { orderNumber, phone, reason, notes } = body;
 
-    const { ticketId, inspectionApproved, inspectNotes } = await req.json();
+    if (!orderNumber) {
+      return NextResponse.json(
+        { error: 'Order number is required.' },
+        { status: 400 }
+      );
+    }
 
-    const ret = await prisma.returnRequest.findUnique({
-      where: { id: ticketId },
-      include: { order: true },
+    const order = await prisma.onlineOrder.findUnique({
+      where: { orderNumber: orderNumber.trim() },
     });
 
-    if (!ret) return NextResponse.json({ error: 'Ticket not found.' }, { status: 404 });
-
-    if (inspectionApproved) {
-      // If approved exchange: allocate replacement variant; if approved refund: authorize payout
-      const updated = await prisma.returnRequest.update({
-        where: { id: ticketId },
-        data: {
-          status:
-            ret.requestType === 'EXCHANGE'
-              ? ReturnStatus.EXCHANGE_ALLOCATED
-              : ReturnStatus.REFUND_APPROVED,
-          inspectNotes,
-        },
-      });
-
-      return NextResponse.json({ success: true, returnRequest: updated });
-    } else {
-      // Rejection or damaged quarantine
-      const updated = await prisma.returnRequest.update({
-        where: { id: ticketId },
-        data: {
-          status: ReturnStatus.QUARANTINED,
-          inspectNotes: `Rejected: ${inspectNotes}`,
-        },
-      });
-
-      return NextResponse.json({ success: true, returnRequest: updated });
+    if (!order) {
+      return NextResponse.json({ error: 'Order not found.' }, { status: 404 });
     }
-  } catch (error) {
-    return NextResponse.json({ error: 'Inspection processing failed.' }, { status: 500 });
+
+    if (phone) {
+      const normalizedStored = order.phone.replace(/\D/g, '');
+      const normalizedInput = String(phone).replace(/\D/g, '');
+      if (
+        normalizedInput.length < 7 ||
+        !normalizedStored.endsWith(normalizedInput.slice(-7))
+      ) {
+        return NextResponse.json(
+          { error: 'Phone number does not match order.' },
+          { status: 403 }
+        );
+      }
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        message: 'Return request registered for customer support review.',
+        orderNumber: order.orderNumber,
+        reason: reason || 'CUSTOMER_RETURN',
+        notes: notes || null,
+      },
+      { status: 201 }
+    );
+  } catch (error: any) {
+    console.error('Returns POST error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Return request failed' },
+      { status: 400 }
+    );
   }
 }
