@@ -2,18 +2,17 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { prisma } from '@/lib/prisma';
+import LandingShowcase, { type StorefrontProduct } from '@/components/LandingShowcase';
 import {
   ArrowRight,
+  ArrowUpRight,
   ShieldCheck,
   RefreshCw,
   Truck,
   MapPin,
   Sparkles,
-  Award,
   CheckCircle2,
   Clock,
-  Compass,
-  Layers,
 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -21,45 +20,36 @@ export const dynamic = 'force-dynamic';
 const COLLECTIONS = [
   {
     title: 'Executive Formals',
-    subtitle: 'Hand-burnished full-grain Oxford & Derby shoes',
-    tag: 'Master Craft',
+    subtitle: 'Hand-burnished Oxfords, Derbies & boardroom silhouettes',
+    tag: 'Signature Line',
     image: '/images/products/oxford.jpg',
     href: '/category/men?sub=oxfords',
-    badge: 'Premium Full-Grain',
+    meta: 'Full-Grain Cowhide',
   },
   {
     title: 'Heritage Kaptaan',
-    subtitle: 'Authentic hand-stitched Peshawari chappals',
+    subtitle: 'Authentic Peshawari & double-sole chappal craftsmanship',
     tag: 'Artisan Heritage',
     image: '/images/products/kaptaan.jpg',
     href: '/category/traditional',
-    badge: 'Double-Tire Sole',
+    meta: 'Hand-Stitched Welt',
   },
   {
     title: 'Smart Loafers',
-    subtitle: 'Luxury unlined suede & penny loafers',
+    subtitle: 'Supple suede & penny slip-ons for effortless transitions',
     tag: 'All-Day Comfort',
     image: '/images/products/loafer.jpg',
     href: '/category/men?sub=loafers',
-    badge: 'Cushioned Insole',
+    meta: 'Memory Arch Insole',
   },
   {
     title: 'Urban Sneakers',
-    subtitle: 'Minimalist calfskin leather court trainers',
+    subtitle: 'Minimalist perforated calfskin court profiles',
     tag: 'New Drop',
     image: '/images/products/sneaker.jpg',
     href: '/category/men?sub=sneakers',
-    badge: 'Micro-Perforated',
+    meta: 'Gum Traction Sole',
   },
-];
-
-const QUICK_CATEGORIES = [
-  { label: 'Executive Formals', href: '/category/men?sub=oxfords', count: 'Classic Oxfords' },
-  { label: 'Kaptaan & Peshawari', href: '/category/traditional', count: 'Heritage Chappals' },
-  { label: 'Smart Loafers', href: '/category/men?sub=loafers', count: 'Penny & Tassel' },
-  { label: 'Urban Sneakers', href: '/category/men?sub=sneakers', count: 'Calfskin Trainers' },
-  { label: 'Women’s Edit', href: '/category/women', count: 'Heels & Khussas' },
-  { label: 'Value Deals', href: '/category/sale', count: 'Special Offers' },
 ];
 
 const KARACHI_STORES = [
@@ -70,34 +60,43 @@ const KARACHI_STORES = [
     tag: 'Flagship Showroom',
   },
   {
-    name: 'Tariq Road Store',
+    name: 'Tariq Road Outlet',
     area: 'Main Tariq Road, PECHS Block 2, Karachi',
     timings: '12:00 PM – 11:30 PM',
-    tag: 'High Street Outlet',
+    tag: 'High Street',
   },
   {
     name: 'Saddar Heritage Store',
     area: 'Zaibunnisa Street, Saddar, Karachi',
     timings: '11:00 AM – 10:00 PM',
-    tag: 'Est. Heritage Lounge',
+    tag: 'Est. Showroom',
   },
   {
     name: 'Gulshan-e-Iqbal Store',
     area: 'Main Rashid Minhas Road, Block 6, Karachi',
     timings: '12:00 PM – 11:30 PM',
-    tag: 'Family Showroom',
+    tag: 'Family Outlet',
   },
 ];
 
+function getProductImage(slug: string): string {
+  const s = slug.toLowerCase();
+  if (s.includes('peshawari') || s.includes('kaptaan') || s.includes('chappal')) {
+    return '/images/products/kaptaan.jpg';
+  }
+  if (s.includes('loafer')) return '/images/products/loafer.jpg';
+  if (s.includes('sneaker')) return '/images/products/sneaker.jpg';
+  return '/images/products/oxford.jpg';
+}
+
 export default async function HomePage() {
-  let featuredProducts: any[] = [];
+  let products: StorefrontProduct[] = [];
 
   try {
-    featuredProducts = await prisma.product.findMany({
+    const dbProducts = await prisma.product.findMany({
       where: { active: true },
       include: {
         Category: true,
-        Brand: true,
         variants: {
           where: { active: true },
           orderBy: { price: 'asc' },
@@ -106,67 +105,80 @@ export default async function HomePage() {
       take: 8,
       orderBy: { createdAt: 'desc' },
     });
+
+    products = dbProducts.map((p) => ({
+      id: p.id,
+      title: p.title,
+      slug: p.slug,
+      description: p.description,
+      categoryName: p.Category?.name || 'Footwear',
+      categorySlug: p.Category?.slug || 'men',
+      image: getProductImage(p.slug),
+      variants: (p.variants || []).map((v) => ({
+        id: v.id,
+        size: v.size,
+        color: v.color,
+        price: Number(v.price),
+        sku: v.sku,
+      })),
+    }));
   } catch (error) {
     console.error('Database fetch warning on HomePage:', error);
   }
 
-  // Bind slug to generated shoe images
-  const getProductImage = (slug: string) => {
-    if (slug.includes('oxford')) return '/images/products/oxford.jpg';
-    if (slug.includes('peshawari') || slug.includes('kaptaan')) return '/images/products/kaptaan.jpg';
-    if (slug.includes('loafer')) return '/images/products/loafer.jpg';
-    if (slug.includes('sneaker')) return '/images/products/sneaker.jpg';
-    return '/images/products/oxford.jpg';
-  };
-
   return (
-    <div className="overflow-x-clip bg-[#FAFAFA]">
-      {/* 1. HERO BANNER - SHOE CENTERSTAGE */}
-      <section className="relative bg-[#0B0B0D] text-white border-b border-neutral-800/80 overflow-hidden">
-        <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-amber-500/10 blur-[120px] rounded-full pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-amber-600/5 blur-[100px] rounded-full pointer-events-none" />
+    <div className="bg-[#FAF9F6] text-neutral-950 overflow-x-clip">
+      {/* 1. SPLIT EDITORIAL HERO */}
+      <section className="relative bg-[#0B0B0D] text-white border-b border-neutral-800/80">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-28 right-10 w-[560px] h-[560px] rounded-full bg-amber-500/12 blur-[130px]"
+        />
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-8 py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          {/* Left Text */}
-          <div className="lg:col-span-6 space-y-7 z-10">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 backdrop-blur-md text-[11px] font-bold tracking-widest uppercase text-amber-300">
+          <div className="lg:col-span-6 space-y-7">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-[11px] font-bold tracking-widest uppercase text-amber-300">
               <Sparkles className="w-3.5 h-3.5" />
-              Karachi Handcrafted • Authentic Full-Grain Leather
+              Autumn / Winter 2026 • Karachi Atelier
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-[4rem] font-extrabold tracking-tight leading-[1.03] text-white">
-              Step Into <br className="hidden sm:inline" />
-              <span className="font-serif italic font-semibold text-amber-300">Royal</span> Prestige.
+            <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight leading-[1.03]">
+              Crafted for Every{' '}
+              <span className="font-serif italic font-semibold text-amber-300">
+                Stride
+              </span>{' '}
+              You Command.
             </h1>
 
-            <p className="text-sm sm:text-base text-neutral-300/90 max-w-xl leading-relaxed">
-              Discover Pakistan's finest full-grain leather dress shoes and heritage Kaptaan chappals. Hand-burnished by master cobblers in Karachi, engineered with memory-cushioned support, and delivered with open-parcel inspection.
+            <p className="text-sm sm:text-base text-neutral-300 max-w-xl leading-relaxed">
+              Full-grain Oxford dress shoes, hand-stitched Kaptaan chappals, and cushioned
+              everyday silhouettes—built for Pakistan’s roads with open-parcel COD inspection.
             </p>
 
-            <div className="flex flex-wrap items-center gap-4 pt-1">
-              <Link
-                href="/category/men"
-                className="group px-8 py-4 bg-white text-neutral-950 hover:bg-amber-300 rounded-full text-xs font-black uppercase tracking-widest transition-all duration-300 flex items-center gap-2.5 shadow-lg shadow-white/5"
+            <div className="flex flex-wrap items-center gap-3.5 pt-1">
+              <a
+                href="#catalog"
+                className="group px-7 py-4 rounded-full bg-white text-neutral-950 hover:bg-amber-300 text-xs font-black uppercase tracking-widest transition flex items-center gap-2 shadow-lg"
               >
-                Shop Footwear Collection
+                Explore Footwear
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </Link>
+              </a>
               <Link
                 href="/category/traditional"
-                className="px-8 py-4 bg-white/5 hover:bg-white/10 border border-white/15 rounded-full text-xs font-bold uppercase tracking-widest text-white transition-all duration-300 backdrop-blur-sm"
+                className="px-7 py-4 rounded-full bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold uppercase tracking-widest text-white transition"
               >
-                Traditional Chappals
+                Heritage Chappals
               </Link>
             </div>
 
-            <div className="flex flex-wrap items-center gap-6 pt-3 text-xs text-neutral-400">
+            <div className="flex flex-wrap gap-x-6 gap-y-2 pt-3 text-xs text-neutral-400">
               <span className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-amber-400" />
-                Open-Parcel Verification
+                Open-Parcel COD Check
               </span>
               <span className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-amber-400" />
-                7-Day Easy Size Exchange
+                7-Day Instant Exchange
               </span>
               <span className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-amber-400" />
@@ -175,121 +187,124 @@ export default async function HomePage() {
             </div>
           </div>
 
-          {/* Right Hero Product Feature */}
-          <div className="lg:col-span-6 flex justify-center lg:justify-end z-10">
-            <div className="relative group w-full max-w-lg rounded-3xl overflow-hidden bg-neutral-900 border border-neutral-800 p-5 shadow-2xl flex flex-col">
-              <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-neutral-950">
-                <Image
-                  src="/images/products/oxford.jpg"
-                  alt="Royal Step Executive Oxford Leather"
-                  fill
-                  priority
-                  className="object-cover group-hover:scale-105 transition-transform duration-500"
-                />
-                <span className="absolute top-4 left-4 px-3 py-1 rounded-full bg-neutral-950/80 backdrop-blur-md text-[10px] font-black uppercase tracking-widest text-amber-300 border border-amber-400/20">
-                  Flagship Formal
-                </span>
-                <span className="absolute bottom-4 right-4 px-3 py-1.5 rounded-full bg-neutral-950/90 backdrop-blur-md text-xs font-mono font-bold text-white">
+          {/* Right Editorial Footwear Collage */}
+          <div className="lg:col-span-6 grid grid-cols-12 gap-4 items-stretch">
+            <Link
+              href="/product/oxford-formal-leather"
+              className="group col-span-12 relative rounded-3xl overflow-hidden bg-neutral-900 border border-white/10 aspect-[16/10]"
+            >
+              <Image
+                src="/images/products/oxford.jpg"
+                alt="Executive Oxford Leather"
+                fill
+                priority
+                className="object-cover group-hover:scale-105 transition-transform duration-500"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
+              <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-amber-300">
+                    Flagship Formal
+                  </span>
+                  <p className="text-lg font-extrabold text-white">
+                    Executive Oxford Leather
+                  </p>
+                </div>
+                <span className="px-3.5 py-1.5 rounded-full bg-white text-neutral-950 text-xs font-mono font-black">
                   Rs. 7,500
                 </span>
               </div>
+            </Link>
 
-              <div className="pt-4 flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-extrabold uppercase text-white tracking-wide">
-                    Executive Oxford Leather — Cognac
-                  </h3>
-                  <p className="text-xs text-neutral-400 mt-0.5">
-                    Full-Grain Cowhide • Goodyear Welted • Memory Foam Cushion
-                  </p>
-                </div>
-                <Link
-                  href="/product/oxford-formal-leather"
-                  className="w-10 h-10 rounded-full bg-amber-400 hover:bg-amber-300 text-neutral-950 flex items-center justify-center transition-all shadow-md"
-                >
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
-            </div>
+            <Link
+              href="/category/traditional"
+              className="group col-span-6 relative rounded-2xl overflow-hidden bg-neutral-900 border border-white/10 aspect-[4/3]"
+            >
+              <Image
+                src="/images/products/kaptaan.jpg"
+                alt="Kaptaan Peshawari Chappal"
+                fill
+                className="object-cover group-hover:scale-105 transition-transform duration-500"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/75 to-transparent" />
+              <span className="absolute bottom-3 left-3.5 text-xs font-extrabold text-white">
+                Kaptaan Chappal
+              </span>
+            </Link>
+
+            <Link
+              href="/category/men?sub=sneakers"
+              className="group col-span-6 relative rounded-2xl overflow-hidden bg-neutral-900 border border-white/10 aspect-[4/3]"
+            >
+              <Image
+                src="/images/products/sneaker.jpg"
+                alt="Urban Leather Sneaker"
+                fill
+                className="object-cover group-hover:scale-105 transition-transform duration-500"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/75 to-transparent" />
+              <span className="absolute bottom-3 left-3.5 text-xs font-extrabold text-white">
+                Urban Sneakers
+              </span>
+            </Link>
           </div>
         </div>
       </section>
 
-      {/* 2. HORIZONTAL CATEGORY SCROLL */}
-      <section className="bg-white border-b border-neutral-200/70 py-4">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 overflow-x-auto scrollbar-none">
-          <div className="flex items-center justify-between gap-3 min-w-max">
-            {QUICK_CATEGORIES.map((item) => (
-              <Link
-                key={item.label}
-                href={item.href}
-                className="group flex items-center gap-3 px-5 py-2.5 rounded-full bg-neutral-50 hover:bg-neutral-950 border border-neutral-200/80 hover:border-neutral-950 transition-all duration-200"
-              >
-                <span className="text-xs font-bold text-neutral-900 group-hover:text-white">
-                  {item.label}
-                </span>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white text-neutral-500 group-hover:bg-amber-300 group-hover:text-neutral-950">
-                  {item.count}
-                </span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 3. SHOE CATEGORIES & PHOTOGRAPHY GRID */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-8 py-16">
+      {/* 2. FULL-BLEED COLLECTION CARDS */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-8 py-16 lg:py-20">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
           <div>
-            <span className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-amber-700">
-              The Footwear Collections
+            <span className="text-[11px] font-extrabold uppercase tracking-[0.22em] text-amber-800">
+              Curated Capsules
             </span>
             <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-neutral-950 mt-1">
-              Engineered by Style & Occasion
+              Shop by Silhouette
             </h2>
           </div>
           <Link
             href="/category/men"
-            className="text-xs font-extrabold uppercase tracking-wider text-neutral-900 hover:text-amber-700 transition flex items-center gap-1.5"
+            className="text-xs font-extrabold uppercase tracking-wider text-neutral-900 hover:text-amber-800 flex items-center gap-1.5"
           >
-            Explore Complete Range <ArrowRight className="w-3.5 h-3.5" />
+            All Categories <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {COLLECTIONS.map((col) => (
             <Link
               key={col.title}
               href={col.href}
-              className="group bg-white rounded-3xl overflow-hidden border border-neutral-200/80 hover:border-neutral-950 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col"
+              className="group relative rounded-3xl overflow-hidden bg-neutral-950 aspect-[4/5] shadow-sm hover:shadow-xl transition-all duration-300"
             >
-              <div className="relative aspect-[4/3] bg-neutral-100 overflow-hidden">
-                <Image
-                  src={col.image}
-                  alt={col.title}
-                  fill
-                  className="object-cover group-hover:scale-105 transition-transform duration-500"
-                />
-                <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/90 backdrop-blur-sm text-[10px] font-black uppercase tracking-wider text-neutral-900 shadow-xs">
-                  {col.tag}
-                </span>
-              </div>
-              <div className="p-5 flex-1 flex flex-col justify-between gap-3">
-                <div>
-                  <h3 className="text-base font-extrabold text-neutral-950 group-hover:text-amber-700 transition">
+              <Image
+                src={col.image}
+                alt={col.title}
+                fill
+                className="object-cover group-hover:scale-105 transition-transform duration-500"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/10" />
+
+              <div className="relative h-full p-6 flex flex-col justify-between text-white">
+                <div className="flex items-center justify-between">
+                  <span className="px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[10px] font-bold uppercase tracking-widest text-amber-200">
+                    {col.tag}
+                  </span>
+                  <span className="w-9 h-9 rounded-full bg-white text-neutral-950 flex items-center justify-center group-hover:bg-amber-300 transition">
+                    <ArrowUpRight className="w-4 h-4" />
+                  </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  <span className="block text-[10px] font-mono uppercase tracking-wider text-neutral-300">
+                    {col.meta}
+                  </span>
+                  <h3 className="text-2xl font-extrabold tracking-tight">
                     {col.title}
                   </h3>
-                  <p className="text-xs text-neutral-500 mt-1 leading-relaxed">
+                  <p className="text-xs text-neutral-300 leading-relaxed">
                     {col.subtitle}
                   </p>
-                </div>
-                <div className="pt-3 border-t border-neutral-100 flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 bg-amber-50 text-amber-800 rounded-md">
-                    {col.badge}
-                  </span>
-                  <span className="text-xs font-bold text-neutral-900 group-hover:translate-x-0.5 transition-transform flex items-center gap-1">
-                    View <ArrowRight className="w-3.5 h-3.5" />
-                  </span>
                 </div>
               </div>
             </Link>
@@ -297,182 +312,60 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 4. PRODUCT CATALOG - LIVE PRODUCTS WITH SHOE SPECIFICS */}
-      <section className="bg-white py-16 border-y border-neutral-200/70">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-            <div>
-              <span className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-neutral-400">
-                Karachi Workshop Releases
-              </span>
-              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-neutral-950 mt-1">
-                Trending Footwear
-              </h2>
-            </div>
-            <Link
-              href="/category/men"
-              className="text-xs font-extrabold uppercase tracking-wider text-neutral-900 hover:text-amber-700 transition flex items-center gap-1.5"
-            >
-              View All Shoes <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
+      {/* 3. INTERACTIVE CATALOG, CRAFT ANATOMY & FIT CALIBRATOR */}
+      <LandingShowcase products={products} />
 
-          {featuredProducts.length === 0 ? (
-            <div className="text-center py-16 bg-neutral-50 rounded-3xl border border-dashed border-neutral-300">
-              <p className="text-sm font-bold text-neutral-800">
-                Your footwear catalog is ready.
-              </p>
-              <p className="text-xs text-neutral-500 mt-1">
-                Run 'npx tsx prisma/seed-store.ts' to display shoe catalog items here.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {featuredProducts.map((product) => {
-                const defaultVariant = product.variants?.[0];
-                const activePrice = defaultVariant ? Number(defaultVariant.price) : 0;
-                const availableSizes =
-                  product.variants
-                    ?.map((v: any) => v.size)
-                    .filter((v: string, i: number, a: string[]) => a.indexOf(v) === i)
-                    .slice(0, 5) || [];
-
-                return (
-                  <Link
-                    key={product.id}
-                    href={`/product/${product.slug}`}
-                    className="group bg-[#FAFAFA] rounded-3xl border border-neutral-200/80 hover:border-neutral-950 overflow-hidden transition-all duration-300 hover:shadow-xl hover:-translate-y-1 flex flex-col"
-                  >
-                    {/* Shoe Picture Canvas */}
-                    <div className="relative aspect-[4/3] bg-neutral-100 overflow-hidden">
-                      <Image
-                        src={getProductImage(product.slug)}
-                        alt={product.title}
-                        fill
-                        className="object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                      <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/90 backdrop-blur-sm text-[10px] font-black uppercase tracking-wider text-neutral-900 shadow-xs">
-                        {product.Category?.name || 'Footwear'}
-                      </span>
-                    </div>
-
-                    {/* Shoe Card Info */}
-                    <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                      <div>
-                        <h3 className="text-sm font-extrabold text-neutral-950 group-hover:text-amber-700 transition line-clamp-1">
-                          {product.title}
-                        </h3>
-                        <p className="text-[11px] text-neutral-500 mt-1 line-clamp-2 leading-relaxed">
-                          {product.description ||
-                            'Handcrafted premium footwear built for lasting comfort and durability.'}
-                        </p>
-                      </div>
-
-                      {/* EU Size Pills */}
-                      {availableSizes.length > 0 && (
-                        <div className="space-y-1.5">
-                          <span className="text-[9px] font-bold uppercase tracking-wider text-neutral-400">
-                            Sizes Available (EU):
-                          </span>
-                          <div className="flex flex-wrap gap-1">
-                            {availableSizes.map((sz: string) => (
-                              <span
-                                key={sz}
-                                className="px-2 py-0.5 text-[10px] font-mono font-bold rounded-md bg-white border border-neutral-200 text-neutral-700"
-                              >
-                                {sz}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="pt-3 border-t border-neutral-200/70 flex items-center justify-between">
-                        <span className="text-base font-black font-mono text-neutral-950">
-                          {activePrice > 0
-                            ? `Rs. ${activePrice.toLocaleString()}`
-                            : 'View Sizes'}
-                        </span>
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-900 group-hover:translate-x-0.5 transition-transform flex items-center gap-1">
-                          View Details <ArrowRight className="w-3.5 h-3.5" />
-                        </span>
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* 5. CRAFTSMANSHIP & ANATOMY OF A ROYAL STEP SHOE */}
+      {/* 4. SERVICE GUARANTEES */}
       <section className="max-w-7xl mx-auto px-4 sm:px-8 py-16">
-        <div className="text-center max-w-2xl mx-auto mb-12">
-          <span className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-amber-700">
-            Crafted In Karachi
-          </span>
-          <h2 className="text-3xl font-extrabold tracking-tight text-neutral-950 mt-1">
-            Anatomy of Royal Step Footwear
-          </h2>
-          <p className="text-xs text-neutral-500 mt-2">
-            Every pair is handcrafted from raw hide to finished welt across 24 checkpoints.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <div className="p-6 bg-white rounded-3xl border border-neutral-200/80 shadow-xs space-y-3">
-            <div className="w-10 h-10 rounded-2xl bg-neutral-950 text-amber-300 flex items-center justify-center">
-              <Award className="w-5 h-5" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="p-7 rounded-3xl bg-white border border-neutral-200/80 space-y-3">
+            <div className="w-11 h-11 rounded-2xl bg-neutral-950 text-amber-300 flex items-center justify-center">
+              <Truck className="w-5 h-5" />
             </div>
-            <h4 className="text-xs font-black uppercase text-neutral-950">Full-Grain Leather</h4>
-            <p className="text-xs text-neutral-500 leading-relaxed">
-              100% natural cowhide upper selected for natural breathability, rich patina, and lifetime durability.
+            <h3 className="text-sm font-extrabold uppercase tracking-wide">
+              Nationwide Express Dispatch
+            </h3>
+            <p className="text-xs text-neutral-600 leading-relaxed">
+              Tracked shipping across Karachi, Lahore, Islamabad, and 200+ cities. Free above Rs. 4,999.
             </p>
           </div>
 
-          <div className="p-6 bg-white rounded-3xl border border-neutral-200/80 shadow-xs space-y-3">
-            <div className="w-10 h-10 rounded-2xl bg-neutral-950 text-amber-300 flex items-center justify-center">
-              <Layers className="w-5 h-5" />
-            </div>
-            <h4 className="text-xs font-black uppercase text-neutral-950">Memory-Cushion Insole</h4>
-            <p className="text-xs text-neutral-500 leading-relaxed">
-              High-density padded footbed that conforms to your foot arch for comfortable 12-hour wear.
-            </p>
-          </div>
-
-          <div className="p-6 bg-white rounded-3xl border border-neutral-200/80 shadow-xs space-y-3">
-            <div className="w-10 h-10 rounded-2xl bg-neutral-950 text-amber-300 flex items-center justify-center">
-              <Compass className="w-5 h-5" />
-            </div>
-            <h4 className="text-xs font-black uppercase text-neutral-950">Hand-Stitched Welt</h4>
-            <p className="text-xs text-neutral-500 leading-relaxed">
-              Reinforced wax-thread perimeter stitching ensuring soles never separate even in monsoon weather.
-            </p>
-          </div>
-
-          <div className="p-6 bg-white rounded-3xl border border-neutral-200/80 shadow-xs space-y-3">
-            <div className="w-10 h-10 rounded-2xl bg-neutral-950 text-amber-300 flex items-center justify-center">
+          <div className="p-7 rounded-3xl bg-white border border-neutral-200/80 space-y-3">
+            <div className="w-11 h-11 rounded-2xl bg-neutral-950 text-amber-300 flex items-center justify-center">
               <ShieldCheck className="w-5 h-5" />
             </div>
-            <h4 className="text-xs font-black uppercase text-neutral-950">Open-Parcel COD</h4>
-            <p className="text-xs text-neutral-500 leading-relaxed">
-              Inspect stitching, leather feel, and shoe size upon delivery before paying the courier rider.
+            <h3 className="text-sm font-extrabold uppercase tracking-wide">
+              Open-Parcel COD Inspection
+            </h3>
+            <p className="text-xs text-neutral-600 leading-relaxed">
+              Verify leather grain, stitching, and size at delivery before paying cash to the rider.
+            </p>
+          </div>
+
+          <div className="p-7 rounded-3xl bg-white border border-neutral-200/80 space-y-3">
+            <div className="w-11 h-11 rounded-2xl bg-neutral-950 text-amber-300 flex items-center justify-center">
+              <RefreshCw className="w-5 h-5" />
+            </div>
+            <h3 className="text-sm font-extrabold uppercase tracking-wide">
+              7-Day Hassle-Free Exchange
+            </h3>
+            <p className="text-xs text-neutral-600 leading-relaxed">
+              Request an online swap in seconds or exchange directly at any Karachi showroom.
             </p>
           </div>
         </div>
       </section>
 
-      {/* 6. KARACHI RETAIL DIRECTORY */}
+      {/* 5. KARACHI SHOWROOMS */}
       <section id="stores" className="bg-[#0B0B0D] text-white py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
             <div>
-              <span className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-amber-300">
-                Visit Our Stores
+              <span className="text-[11px] font-extrabold uppercase tracking-[0.22em] text-amber-300">
+                Try On In Person
               </span>
               <h2 className="text-3xl font-extrabold tracking-tight mt-1">
-                Karachi Showrooms
+                Karachi Retail Lounges
               </h2>
             </div>
             <Link

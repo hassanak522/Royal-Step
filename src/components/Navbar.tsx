@@ -1,333 +1,216 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCartStore } from '@/store/useCartStore';
 import {
-  ShoppingBag,
   Search,
+  ShoppingBag,
   Heart,
-  User,
   Menu,
   X,
-  ChevronDown,
   Truck,
   MapPin,
 } from 'lucide-react';
+import { useCartStore } from '@/store/useCartStore';
 
-const NAV_MENU = [
-  {
-    label: 'New In',
-    href: '/category/new-arrivals',
-    featured: true,
-    columns: [
-      {
-        title: 'Latest Drops',
-        links: [
-          { name: 'Fresh Arrivals 2026', href: '/category/new-arrivals' },
-          { name: 'The Festive & Wedding Edit', href: '/category/festive' },
-          { name: 'Online Exclusives', href: '/category/exclusives' },
-        ],
-      },
-    ],
-  },
-  {
-    label: 'Men',
-    href: '/category/men',
-    columns: [
-      {
-        title: 'Formal & Office',
-        links: [
-          { name: 'Executive Oxfords', href: '/category/men?sub=oxfords' },
-          { name: 'Classic Derbies', href: '/category/men?sub=derbies' },
-          { name: 'Monk Straps', href: '/category/men?sub=monk-straps' },
-          { name: 'Dress Loafers', href: '/category/men?sub=loafers' },
-        ],
-      },
-      {
-        title: 'Traditional & Heritage',
-        links: [
-          { name: 'Double-Sole Kaptaan', href: '/category/traditional?sub=kaptaan' },
-          { name: 'Handcrafted Peshawari', href: '/category/traditional?sub=peshawari' },
-          { name: 'Charsadda Classics', href: '/category/traditional?sub=charsadda' },
-        ],
-      },
-      {
-        title: 'Casual & Active',
-        links: [
-          { name: 'Everyday Moccasins', href: '/category/men?sub=moccasins' },
-          { name: 'Urban Sneakers', href: '/category/men?sub=sneakers' },
-          { name: 'Leather Sandals & Slides', href: '/category/men?sub=sandals' },
-        ],
-      },
-    ],
-  },
-  {
-    label: 'Women',
-    href: '/category/women',
-    columns: [
-      {
-        title: 'Footwear Styles',
-        links: [
-          { name: 'Signature Heels & Pumps', href: '/category/women?sub=heels' },
-          { name: 'Everyday Flats & Mules', href: '/category/women?sub=flats' },
-          { name: 'Handcrafted Khussas', href: '/category/women?sub=khussas' },
-          { name: 'Active Sneakers', href: '/category/women?sub=sneakers' },
-        ],
-      },
-    ],
-  },
-  {
-    label: 'Kids',
-    href: '/category/kids',
-    columns: [
-      {
-        title: 'Junior Collection',
-        links: [
-          { name: 'Boys Footwear', href: '/category/kids?sub=boys' },
-          { name: 'Girls Footwear', href: '/category/kids?sub=girls' },
-          { name: 'School Essentials', href: '/category/kids?sub=school' },
-        ],
-      },
-    ],
-  },
-  {
-    label: 'Bags & Care',
-    href: '/category/accessories',
-    columns: [
-      {
-        title: 'Leather Goods',
-        links: [
-          { name: 'Full-Grain Belts', href: '/category/accessories?sub=belts' },
-          { name: 'Bi-Fold Wallets', href: '/category/accessories?sub=wallets' },
-          { name: 'Shoe Care & Polish Kits', href: '/category/accessories?sub=care' },
-        ],
-      },
-    ],
-  },
-  {
-    label: 'Value Deals',
-    href: '/category/sale',
-    highlight: true,
-    columns: [],
-  },
+const NAV_LINKS = [
+  { label: 'Men', href: '/category/men' },
+  { label: 'Traditional', href: '/category/traditional' },
+  { label: 'Women', href: '/category/women' },
+  { label: 'Kids', href: '/category/kids' },
+  { label: 'Stores', href: '/stores' },
 ];
 
 export default function StorefrontNavbar() {
   const router = useRouter();
-  const items = useCartStore((state) => state.items);
-  const totalCount = items.reduce((acc, item) => acc + item.quantity, 0);
-
-  const [searchTerm, setSearchTerm] = useState('');
+  const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [mounted, setMounted] = useState(false);
+
+  const items = useCartStore((state) => state.items);
+  const cartCount = mounted
+    ? items.reduce((sum, item) => sum + (item.quantity || 1), 0)
+    : 0;
+
+  useEffect(() => {
+    setMounted(true);
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!searchTerm.trim()) return;
-    router.push(`/search?q=${encodeURIComponent(searchTerm.trim())}`);
+    if (!searchQuery.trim()) return;
+    setSearchOpen(false);
+    router.push(`/category/men?q=${encodeURIComponent(searchQuery.trim())}`);
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-white border-b border-neutral-200 font-sans">
-      {/* Top Customer Utility Bar */}
-      <div className="bg-neutral-950 text-white text-[11px] py-2 px-4 sm:px-8">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-1">
-          <p className="font-medium tracking-wide text-center sm:text-left">
-            Free Nationwide Delivery on Orders Above Rs. 4,999 &bull; Open-Parcel COD Inspection
+    <header className="sticky top-0 z-50 w-full">
+      {/* Top Announcement Bar */}
+      <div className="bg-neutral-950 text-white text-[10px] sm:text-[11px] font-medium tracking-wide py-2 px-4">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+          <p className="flex items-center gap-1.5 mx-auto sm:mx-0">
+            <Truck className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span>
+              Free nationwide delivery on orders over{' '}
+              <strong className="text-amber-300 font-bold">Rs. 4,999</strong> • Open-Parcel COD
+            </span>
           </p>
-          <div className="flex items-center gap-4 text-neutral-300 font-semibold">
-            <Link href="/track" className="hover:text-white flex items-center gap-1">
-              <Truck className="w-3.5 h-3.5 text-amber-400" /> Track Order
+          <div className="hidden sm:flex items-center gap-4 text-neutral-300">
+            <Link href="/track" className="hover:text-white transition">
+              Track Order
             </Link>
             <span className="text-neutral-700">|</span>
-            <Link href="/policies#stores" className="hover:text-white flex items-center gap-1">
-              <MapPin className="w-3.5 h-3.5 text-amber-400" /> Karachi Stores
-            </Link>
-            <span className="text-neutral-700">|</span>
-            <Link href="/exchange" className="hover:text-white">
+            <Link href="/exchange" className="hover:text-white transition">
               7-Day Exchange
             </Link>
           </div>
         </div>
       </div>
 
-      {/* Main Header: Logo, Search & Customer Actions */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-4 flex items-center justify-between gap-4">
-        {/* Mobile Menu Trigger */}
-        <button
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="lg:hidden p-2 text-neutral-800"
-          aria-label="Toggle Menu"
-        >
-          {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-        </button>
-
-        {/* Brand Logo */}
-        <Link href="/" className="flex flex-col">
-          <span className="font-black text-2xl uppercase tracking-tighter text-neutral-950 leading-none">
-            Royal Step
-          </span>
-          <span className="text-[9px] uppercase tracking-[0.22em] text-neutral-500 font-bold mt-0.5">
-            Crafted Footwear
-          </span>
-        </Link>
-
-        {/* Desktop Search Bar */}
-        <form
-          onSubmit={handleSearch}
-          className="hidden md:flex flex-1 max-w-md relative mx-6"
-        >
-          <input
-            type="text"
-            placeholder="Search Oxfords, Kaptaan chappals, sneakers..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-4 pr-10 py-2 text-xs bg-neutral-100 border border-transparent focus:border-neutral-900 focus:bg-white rounded-full outline-none transition"
-          />
-          <button
-            type="submit"
-            className="absolute right-3 top-2 text-neutral-500 hover:text-neutral-900"
-          >
-            <Search className="w-4 h-4" />
-          </button>
-        </form>
-
-        {/* Customer Account, Wishlist & Bag */}
-        <div className="flex items-center gap-3 sm:gap-5">
-          <Link
-            href="/account"
-            className="flex flex-col items-center text-neutral-700 hover:text-neutral-950 transition"
-          >
-            <User className="w-5 h-5" />
-            <span className="text-[10px] font-bold hidden sm:block mt-0.5">Account</span>
-          </Link>
-
-          <Link
-            href="/wishlist"
-            className="flex flex-col items-center text-neutral-700 hover:text-neutral-950 transition"
-          >
-            <Heart className="w-5 h-5" />
-            <span className="text-[10px] font-bold hidden sm:block mt-0.5">Saved</span>
-          </Link>
-
-          <Link
-            href="/cart"
-            className="flex flex-col items-center text-neutral-950 relative transition"
-          >
-            <div className="relative">
-              <ShoppingBag className="w-5 h-5" />
-              {totalCount > 0 && (
-                <span className="absolute -top-1.5 -right-2 bg-amber-600 text-white text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center">
-                  {totalCount}
-                </span>
-              )}
-            </div>
-            <span className="text-[10px] font-bold hidden sm:block mt-0.5">Bag</span>
-          </Link>
-        </div>
-      </div>
-
-      {/* Desktop Mega-Menu Navigation Bar */}
-      <nav className="hidden lg:block border-t border-neutral-100 bg-white">
-        <div className="max-w-7xl mx-auto px-8 flex items-center justify-center gap-8">
-          {NAV_MENU.map((item) => (
-            <div
-              key={item.label}
-              className="relative group"
-              onMouseEnter={() => setActiveDropdown(item.label)}
-              onMouseLeave={() => setActiveDropdown(null)}
+      {/* Main Navigation */}
+      <nav
+        className={`w-full transition-all duration-300 border-b ${
+          scrolled
+            ? 'bg-white/90 backdrop-blur-xl border-neutral-200/80 shadow-sm'
+            : 'bg-white border-neutral-100'
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-6">
+          {/* Left: Mobile Trigger + Logo */}
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="lg:hidden p-2 -ml-2 text-neutral-800 hover:bg-neutral-100 rounded-full transition"
+              aria-label="Toggle Menu"
             >
-              <Link
-                href={item.href}
-                className={`py-3.5 text-xs font-extrabold uppercase tracking-wider flex items-center gap-1 border-b-2 transition ${
-                  item.highlight
-                    ? 'text-red-600 border-transparent hover:border-red-600'
-                    : 'text-neutral-800 border-transparent hover:border-neutral-950 hover:text-neutral-950'
-                }`}
-              >
-                {item.label}
-                {item.columns.length > 0 && <ChevronDown className="w-3.5 h-3.5 opacity-60" />}
-              </Link>
-
-              {/* Mega-Menu Dropdown Panel */}
-              {item.columns.length > 0 && activeDropdown === item.label && (
-                <div className="absolute left-1/2 -translate-x-1/2 top-full w-[620px] bg-white border border-neutral-200 shadow-xl rounded-b-xl p-6 grid grid-cols-3 gap-6 z-50">
-                  {item.columns.map((col) => (
-                    <div key={col.title}>
-                      <h4 className="text-[11px] font-black uppercase tracking-wider text-neutral-950 pb-2 mb-2 border-b border-neutral-100">
-                        {col.title}
-                      </h4>
-                      <ul className="space-y-2">
-                        {col.links.map((sublink) => (
-                          <li key={sublink.name}>
-                            <Link
-                              href={sublink.href}
-                              onClick={() => setActiveDropdown(null)}
-                              className="text-xs text-neutral-600 hover:text-neutral-950 hover:font-semibold transition block"
-                            >
-                              {sublink.name}
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </nav>
-
-      {/* Mobile Navigation Drawer */}
-      {mobileMenuOpen && (
-        <div className="lg:hidden bg-white border-t border-neutral-200 px-4 py-5 space-y-4 max-h-[80vh] overflow-y-auto">
-          <form onSubmit={handleSearch} className="relative">
-            <input
-              type="text"
-              placeholder="Search footwear..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-4 pr-10 py-2.5 text-xs bg-neutral-100 rounded-lg outline-none"
-            />
-            <button type="submit" className="absolute right-3 top-2.5 text-neutral-600">
-              <Search className="w-4 h-4" />
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
-          </form>
 
-          <div className="divide-y divide-neutral-100">
-            {NAV_MENU.map((item) => (
-              <div key={item.label} className="py-3">
-                <Link
-                  href={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`block text-sm font-black uppercase ${
-                    item.highlight ? 'text-red-600' : 'text-neutral-900'
-                  }`}
-                >
-                  {item.label}
-                </Link>
-                {item.columns.length > 0 && (
-                  <div className="mt-2 pl-3 space-y-1.5">
-                    {item.columns.flatMap((c) => c.links).map((link) => (
-                      <Link
-                        key={link.name}
-                        href={link.href}
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="block text-xs text-neutral-600 py-0.5"
-                      >
-                        {link.name}
-                      </Link>
-                    ))}
-                  </div>
-                )}
+            <Link href="/" className="flex items-center gap-2.5 group">
+              <div className="w-8 h-8 rounded-lg bg-neutral-950 text-amber-300 flex items-center justify-center font-serif font-bold text-lg shadow-xs group-hover:scale-105 transition-transform">
+                R
               </div>
+              <div className="leading-none">
+                <span className="block font-extrabold text-base tracking-tight text-neutral-950 uppercase">
+                  Royal Step
+                </span>
+                <span className="block text-[9px] font-bold tracking-[0.22em] text-amber-700 uppercase mt-0.5">
+                  Karachi
+                </span>
+              </div>
+            </Link>
+          </div>
+
+          {/* Center: Desktop Links */}
+          <div className="hidden lg:flex items-center gap-8">
+            {NAV_LINKS.map((link) => (
+              <Link
+                key={link.label}
+                href={link.href}
+                className="text-xs font-bold uppercase tracking-widest text-neutral-700 hover:text-neutral-950 relative py-1 after:content-[''] after:absolute after:bottom-0 after:left-0 after:w-0 after:h-[2px] after:bg-neutral-950 hover:after:w-full after:transition-all after:duration-200"
+              >
+                {link.label}
+              </Link>
             ))}
           </div>
+
+          {/* Right: Actions */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(!searchOpen)}
+              className="p-2.5 text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100 rounded-full transition"
+              aria-label="Search Footwear"
+            >
+              <Search className="w-[18px] h-[18px]" />
+            </button>
+
+            <Link
+              href="/wishlist"
+              className="hidden sm:flex p-2.5 text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100 rounded-full transition"
+              aria-label="Wishlist"
+            >
+              <Heart className="w-[18px] h-[18px]" />
+            </Link>
+
+            <Link
+              href="/cart"
+              className="relative flex items-center gap-2 px-3.5 py-2 rounded-full bg-neutral-950 hover:bg-neutral-800 text-white text-xs font-bold transition shadow-xs"
+            >
+              <ShoppingBag className="w-4 h-4 text-amber-300" />
+              <span className="hidden sm:inline">Bag</span>
+              <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-amber-300 text-neutral-950 text-[10px] font-black flex items-center justify-center">
+                {cartCount}
+              </span>
+            </Link>
+          </div>
         </div>
-      )}
+
+        {/* Expandable Search Bar */}
+        {searchOpen && (
+          <div className="border-t border-neutral-100 bg-white px-4 sm:px-8 py-3 animate-in fade-in slide-in-from-top-1 duration-200">
+            <form onSubmit={handleSearch} className="max-w-2xl mx-auto flex gap-2">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search Oxfords, Kaptaan chappal, loafers, EU 42..."
+                  className="w-full pl-10 pr-4 py-2.5 rounded-full bg-neutral-100 focus:bg-white border border-transparent focus:border-neutral-950 text-xs outline-none transition"
+                />
+              </div>
+              <button
+                type="submit"
+                className="px-5 py-2.5 rounded-full bg-neutral-950 text-white text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 transition"
+              >
+                Search
+              </button>
+            </form>
+          </div>
+        )}
+
+        {/* Mobile Drawer Menu */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden border-t border-neutral-100 bg-white px-6 py-5 space-y-4 shadow-lg">
+            <div className="flex flex-col space-y-3">
+              {NAV_LINKS.map((link) => (
+                <Link
+                  key={link.label}
+                  href={link.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="text-sm font-bold uppercase tracking-wider text-neutral-900 py-1 border-b border-neutral-100"
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </div>
+            <div className="flex items-center gap-4 pt-2 text-xs font-semibold text-neutral-600">
+              <Link href="/track" onClick={() => setMobileMenuOpen(false)}>
+                Track Order
+              </Link>
+              <Link href="/exchange" onClick={() => setMobileMenuOpen(false)}>
+                7-Day Exchange
+              </Link>
+              <Link
+                href="/stores"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-1"
+              >
+                <MapPin className="w-3.5 h-3.5" /> Karachi Outlets
+              </Link>
+            </div>
+          </div>
+        )}
+      </nav>
     </header>
   );
 }
