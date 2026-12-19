@@ -1,95 +1,98 @@
 import React from 'react';
 import Link from 'next/link';
-import { MapPin, Phone, Clock, MessageSquare, ShieldCheck, ExternalLink } from 'lucide-react';
+import { MapPin, Phone, Mail, ArrowRight } from 'lucide-react';
 
-export default function Footer() {
-  const MalirTownAddress = 'Plot # 12, Commercial Block, Phase 1, Malir Town, Karachi';
-  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-    'Royal Step Shoes Malir Town Karachi'
-  )}`;
-
+export default function StorefrontFooter() {
   return (
-    <footer id="store-locator" className="bg-neutral-950 text-neutral-300 pt-16 pb-8 border-t border-neutral-800">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-4 gap-10">
-        
-        {/* Brand Bio */}
-        <div>
-          <h3 className="text-xl font-black tracking-widest text-white uppercase">ROYAL &bull; STEP</h3>
-          <p className="mt-3 text-xs leading-relaxed text-neutral-400">
-            Authentic Pakistani footwear crafted with grade-A full grain cow and buffalo leather. Nationwide delivery with our signature open-parcel guarantee.
+    <footer className="bg-neutral-950 text-neutral-400 border-t border-neutral-800/80">
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 py-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10">
+        {/* Brand Column */}
+        <div className="lg:col-span-4 space-y-4">
+          <div>
+            <span className="font-black text-2xl uppercase tracking-tighter text-white leading-none">
+              Royal Step
+            </span>
+            <p className="text-[10px] uppercase tracking-[0.22em] text-amber-300 font-bold mt-1">
+              Crafted Footwear • Karachi
+            </p>
+          </div>
+          <p className="text-xs text-neutral-400 leading-relaxed max-w-sm">
+            Precision-crafted full-grain leather shoes, heritage Peshawari chappals,
+            and modern everyday comfort—designed in Pakistan, delivered nationwide.
           </p>
-          <div className="mt-4 flex items-center gap-2 text-xs text-emerald-400 font-semibold">
-            <ShieldCheck className="w-4 h-4" />
-            <span>Open Parcel Before Payment Guaranteed</span>
+          <div className="space-y-1.5 pt-2 text-xs text-neutral-300">
+            <p className="flex items-center gap-2">
+              <MapPin className="w-3.5 h-3.5 text-amber-300" />
+              Clifton • Tariq Road • Saddar • Gulshan-e-Iqbal
+            </p>
+            <p className="flex items-center gap-2">
+              <Phone className="w-3.5 h-3.5 text-amber-300" />
+              +92 300 0000000 (WhatsApp Support)
+            </p>
+            <p className="flex items-center gap-2">
+              <Mail className="w-3.5 h-3.5 text-amber-300" />
+              support@royalstep.pk
+            </p>
           </div>
         </div>
 
-        {/* Quick Nav */}
-        <div>
-          <h4 className="text-xs font-bold tracking-wider text-white uppercase">Categories</h4>
-          <ul className="mt-4 space-y-2 text-xs text-neutral-400">
-            <li><Link href="/category/traditional" className="hover:text-white">Peshawari & Kaptaan Chappals</Link></li>
-            <li><Link href="/category/men" className="hover:text-white">Men&apos;s Formal Oxfords & Derbies</Link></li>
-            <li><Link href="/category/women" className="hover:text-white">Women&apos;s Block Heels & Khussas</Link></li>
-            <li><Link href="/category/kids" className="hover:text-white">Kids&apos; School & Active Shoes</Link></li>
+        {/* Shop Column */}
+        <div className="lg:col-span-2 space-y-3">
+          <h4 className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-white">
+            Collections
+          </h4>
+          <ul className="space-y-2 text-xs">
+            <li><Link href="/category/men" className="hover:text-white transition">Men’s Footwear</Link></li>
+            <li><Link href="/category/traditional" className="hover:text-white transition">Traditional Chappals</Link></li>
+            <li><Link href="/category/women" className="hover:text-white transition">Women’s Edit</Link></li>
+            <li><Link href="/category/kids" className="hover:text-white transition">Kids &amp; School</Link></li>
+            <li><Link href="/category/sale" className="text-amber-300 hover:underline">Value Deals</Link></li>
           </ul>
         </div>
 
-        {/* Physical Karachi Outlet / Store Locator */}
-        <div className="md:col-span-2 border border-neutral-800 rounded-lg p-5 bg-neutral-900/60">
-          <div className="flex items-center justify-between">
-            <h4 className="text-xs font-bold tracking-wider text-white uppercase flex items-center gap-1.5">
-              <MapPin className="w-4 h-4 text-amber-500" />
-              Visit Our Malir Town, Karachi Outlet
-            </h4>
-            <a
-              href={mapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[11px] font-bold text-amber-400 hover:underline flex items-center gap-1"
-            >
-              Open in Google Maps <ExternalLink className="w-3 h-3" />
-            </a>
-          </div>
-
-          <div className="mt-4 space-y-2 text-xs text-neutral-300">
-            <p className="leading-relaxed">
-              <strong>Address:</strong> {MalirTownAddress}
-            </p>
-            <p className="flex items-center gap-2 text-neutral-400">
-              <Clock className="w-3.5 h-3.5 text-neutral-300" />
-              <span>11:00 AM – 11:00 PM (Monday to Sunday)</span>
-            </p>
-            <p className="flex items-center gap-2 text-neutral-400">
-              <Phone className="w-3.5 h-3.5 text-neutral-300" />
-              <span>+92 334 3239036 / 021-3518XXXX</span>
-            </p>
-          </div>
-
-          <div className="mt-4 pt-4 border-t border-neutral-800 flex flex-wrap gap-3">
-            <a
-              href={mapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-4 py-2 bg-white text-neutral-900 rounded font-bold text-xs uppercase tracking-wider hover:bg-neutral-200 transition"
-            >
-              Get Store Directions
-            </a>
-            <a
-              href="https://wa.me/923001234567?text=Hi%20Royal%20Step,%20I%20am%20outside%20your%20Malir%20Town%20branch."
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-4 py-2 bg-[#25D366] text-white rounded font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 hover:bg-[#20ba5a] transition"
-            >
-              <MessageSquare className="w-3.5 h-3.5" /> Outlet Support
-            </a>
-          </div>
+        {/* Support Column */}
+        <div className="lg:col-span-2 space-y-3">
+          <h4 className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-white">
+            Customer Care
+          </h4>
+          <ul className="space-y-2 text-xs">
+            <li><Link href="/track" className="hover:text-white transition">Track Your Order</Link></li>
+            <li><Link href="/exchange" className="hover:text-white transition">7-Day Size Exchange</Link></li>
+            <li><Link href="/stores" className="hover:text-white transition">Karachi Showrooms</Link></li>
+            <li><Link href="/wishlist" className="hover:text-white transition">Saved Wishlist</Link></li>
+            <li><Link href="/cart" className="hover:text-white transition">Shopping Bag</Link></li>
+          </ul>
         </div>
 
+        {/* Newsletter Column */}
+        <div className="lg:col-span-4 space-y-3">
+          <h4 className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-white">
+            Early Access &amp; Drops
+          </h4>
+          <p className="text-xs text-neutral-400 leading-relaxed">
+            Get first access to limited-edition leather releases and festive offers.
+          </p>
+          <form className="flex gap-2 pt-1">
+            <input
+              type="email"
+              placeholder="Enter your email address"
+              className="flex-1 px-4 py-2.5 rounded-full bg-white/5 border border-white/10 focus:border-amber-300 text-xs text-white placeholder:text-neutral-500 outline-none"
+            />
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-full bg-white text-neutral-950 hover:bg-amber-300 text-xs font-extrabold uppercase tracking-wider transition flex items-center gap-1"
+            >
+              Join <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </form>
+        </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12 pt-6 border-t border-neutral-900 text-center text-xs text-neutral-500">
-        &copy; {new Date().getFullYear()} Royal Step Footwear. Handcrafted in Pakistan.
+      <div className="border-t border-neutral-900 py-5 px-4 sm:px-8">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2 text-[11px] text-neutral-500">
+          <p>© {new Date().getFullYear()} Royal Step Footwear. All rights reserved.</p>
+          <p>Cash on Delivery • Open-Parcel Inspection • Nationwide Delivery</p>
+        </div>
       </div>
     </footer>
   );

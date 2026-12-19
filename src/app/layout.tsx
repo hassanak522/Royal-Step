@@ -1,19 +1,25 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import { Plus_Jakarta_Sans, Playfair_Display } from 'next/font/google';
 import './globals.css';
-import Navbar from '@/components/Navbar';
-import Footer from '@/components/Footer';
-import WhatsAppWidget from '@/components/WhatsAppWidget';
+import StorefrontNavbar from '@/components/Navbar';
+import StorefrontFooter from '@/components/Footer';
 
-const inter = Inter({ 
+const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  display: 'swap',
-  preload: true 
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-jakarta',
+});
+
+const playfair = Playfair_Display({
+  subsets: ['latin'],
+  weight: ['600', '700'],
+  variable: '--font-playfair',
 });
 
 export const metadata: Metadata = {
-  title: 'Royal Step Shoes | Genuine Leather Footwear & Peshawari Chappals',
-  description: 'Pure handcrafted leather shoes in Karachi. Inspect before paying with Cash on Delivery across Pakistan.',
+  title: 'Royal Step — Handcrafted Leather & Everyday Footwear',
+  description:
+    'Discover full-grain Oxford formals, double-sole Kaptaan chappals, loafers, and urban sneakers. Crafted in Karachi, delivered nationwide with open-parcel COD.',
 };
 
 export default function RootLayout({
@@ -22,12 +28,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className={`${inter.className} min-h-screen flex flex-col bg-neutral-50 text-neutral-900`}>
-        <Navbar />
-        <main className="flex-grow">{children}</main>
-        <Footer />
-        <WhatsAppWidget />
+    <html lang="en" className={`${jakarta.variable} ${playfair.variable} scroll-smooth`}>
+      <body className="font-sans bg-[#FAFAFA] text-neutral-950 antialiased selection:bg-amber-200 selection:text-neutral-950 flex flex-col min-h-screen">
+        <StorefrontNavbar />
+        <main className="flex-1">{children}</main>
+        <StorefrontFooter />
       </body>
     </html>
   );
