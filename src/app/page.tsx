@@ -1,6 +1,5 @@
 import React from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { prisma } from '@/lib/prisma';
 import LandingShowcase, { type StorefrontProduct } from '@/components/LandingShowcase';
 import {
@@ -13,6 +12,9 @@ import {
   Sparkles,
   CheckCircle2,
   Clock,
+  Compass,
+  Award,
+  Layers,
 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -140,25 +142,20 @@ export default async function HomePage() {
 
   return (
     <div className="bg-[#FCFBF8] text-stone-900 overflow-x-clip">
-      {/* 1. LIGHT EDITORIAL HERO */}
+      {/* 1. EDITORIAL LIFESTYLE HERO */}
       <section className="relative bg-gradient-to-br from-[#FFF8EE] via-[#FCFBF8] to-[#EEF5F9] border-b border-stone-200/80">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 right-0 w-[520px] h-[520px] rounded-full bg-amber-200/35 blur-[110px]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 left-0 w-[380px] h-[380px] rounded-full bg-sky-200/35 blur-[100px]"
-        />
+        <div className="absolute top-0 right-0 w-[520px] h-[520px] rounded-full bg-amber-200/35 blur-[110px] pointer-events-none" />
+        <div className="absolute bottom-0 left-0 w-[380px] h-[380px] rounded-full bg-sky-200/35 blur-[100px] pointer-events-none" />
 
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-8 py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          <div className="lg:col-span-6 space-y-7">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-8 py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+          {/* Left Text Column */}
+          <div className="lg:col-span-6 space-y-6 z-10">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-amber-200 shadow-xs text-[11px] font-bold tracking-widest uppercase text-amber-800">
               <Sparkles className="w-3.5 h-3.5 text-amber-600" />
               Autumn / Winter 2026 • Karachi Atelier
             </div>
 
-            <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight leading-[1.04] text-stone-900">
+            <h1 className="text-4xl sm:text-5xl lg:text-[3.75rem] font-extrabold tracking-tight leading-[1.05] text-stone-900">
               Crafted for Every{' '}
               <span className="font-serif italic font-semibold text-amber-700">
                 Stride
@@ -174,20 +171,20 @@ export default async function HomePage() {
             <div className="flex flex-wrap items-center gap-3.5 pt-1">
               <a
                 href="#catalog"
-                className="group px-7 py-4 rounded-full bg-stone-900 text-white hover:bg-amber-700 text-xs font-black uppercase tracking-widest transition flex items-center gap-2 shadow-md shadow-stone-900/10"
+                className="group px-7 py-3.5 rounded-full bg-stone-900 text-white hover:bg-amber-700 text-xs font-black uppercase tracking-widest transition flex items-center gap-2 shadow-md"
               >
                 Explore Footwear
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </a>
               <Link
                 href="/category/traditional"
-                className="px-7 py-4 rounded-full bg-white hover:bg-amber-50 border border-stone-300 text-xs font-bold uppercase tracking-widest text-stone-900 transition shadow-xs"
+                className="px-7 py-3.5 rounded-full bg-white hover:bg-amber-50 border border-stone-300 text-xs font-bold uppercase tracking-widest text-stone-900 transition shadow-xs"
               >
                 Heritage Chappals
               </Link>
             </div>
 
-            <div className="flex flex-wrap gap-x-6 gap-y-2 pt-3 text-xs font-medium text-stone-600">
+            <div className="flex flex-wrap gap-x-6 gap-y-2 pt-2 text-xs font-medium text-stone-600">
               <span className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                 Open-Parcel COD Check
@@ -203,78 +200,43 @@ export default async function HomePage() {
             </div>
           </div>
 
-          {/* Right Light Footwear Collage */}
-          <div className="lg:col-span-6 grid grid-cols-12 gap-4 items-stretch">
-            <Link
-              href="/product/oxford-formal-leather"
-              className="group col-span-12 relative rounded-3xl overflow-hidden bg-white border border-stone-200/80 shadow-lg shadow-stone-900/5 aspect-[16/10]"
-            >
-              <Image
-                src="/images/products/oxford.jpg"
-                alt="Executive Oxford Leather"
-                fill
-                priority
-                className="object-cover group-hover:scale-105 transition-transform duration-500"
+          {/* Right Hero Lifestyle Image */}
+          <div className="lg:col-span-6 z-10">
+            <div className="relative rounded-3xl overflow-hidden bg-stone-100 border border-stone-200/80 shadow-xl aspect-[16/10]">
+              <img
+                src="/images/products/hero-banner.jpg"
+                alt="Gentleman walking in Royal Step handcrafted leather Oxfords"
+                className="w-full h-full object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-stone-900/65 via-stone-900/10 to-transparent" />
-              <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4">
+              <div className="absolute bottom-4 left-4 right-4 p-4 rounded-2xl bg-white/90 backdrop-blur-md border border-stone-200/60 shadow-lg flex items-center justify-between gap-4">
                 <div>
-                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-300 text-stone-950 text-[10px] font-extrabold uppercase tracking-wider mb-1">
-                    Flagship Formal
+                  <span className="text-[10px] font-black uppercase tracking-widest text-amber-800">
+                    Hand-Burnished Signature
                   </span>
-                  <p className="text-lg font-extrabold text-white drop-shadow-xs">
-                    Executive Oxford Leather
+                  <p className="text-xs font-extrabold text-stone-900">
+                    Executive Oxford Leather • Cognac Brogue
                   </p>
                 </div>
-                <span className="px-3.5 py-1.5 rounded-full bg-white text-stone-950 text-xs font-mono font-black shadow-sm">
-                  Rs. 7,500
-                </span>
+                <Link
+                  href="/product/oxford-formal-leather"
+                  className="px-4 py-2 rounded-full bg-stone-900 hover:bg-amber-600 text-white text-[10px] font-black uppercase tracking-widest transition"
+                >
+                  Shop Pair
+                </Link>
               </div>
-            </Link>
-
-            <Link
-              href="/category/traditional"
-              className="group col-span-6 relative rounded-2xl overflow-hidden bg-white border border-stone-200/80 shadow-sm aspect-[4/3]"
-            >
-              <Image
-                src="/images/products/kaptaan.jpg"
-                alt="Kaptaan Peshawari Chappal"
-                fill
-                className="object-cover group-hover:scale-105 transition-transform duration-500"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-stone-900/60 to-transparent" />
-              <span className="absolute bottom-3 left-3.5 text-xs font-extrabold text-white">
-                Kaptaan Chappal
-              </span>
-            </Link>
-
-            <Link
-              href="/category/men?sub=sneakers"
-              className="group col-span-6 relative rounded-2xl overflow-hidden bg-white border border-stone-200/80 shadow-sm aspect-[4/3]"
-            >
-              <Image
-                src="/images/products/sneaker.jpg"
-                alt="Urban Leather Sneaker"
-                fill
-                className="object-cover group-hover:scale-105 transition-transform duration-500"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-stone-900/60 to-transparent" />
-              <span className="absolute bottom-3 left-3.5 text-xs font-extrabold text-white">
-                Urban Sneakers
-              </span>
-            </Link>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* 2. BRIGHT COLLECTION CARDS */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-8 py-16 lg:py-20">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+      {/* 2. COLLECTION CARD CAROUSEL */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-8 py-14 lg:py-18">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
             <span className="text-[11px] font-extrabold uppercase tracking-[0.22em] text-amber-700">
               Curated Capsules
             </span>
-            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-stone-900 mt-1">
+            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900 mt-1">
               Shop by Silhouette
             </h2>
           </div>
@@ -294,11 +256,10 @@ export default async function HomePage() {
               className="group bg-white rounded-3xl overflow-hidden border border-stone-200/80 hover:border-amber-400 shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col"
             >
               <div className="relative aspect-[4/3] bg-stone-100 overflow-hidden">
-                <Image
+                <img
                   src={col.image}
                   alt={col.title}
-                  fill
-                  className="object-cover group-hover:scale-105 transition-transform duration-500"
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
                 <span
                   className={`absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider shadow-xs ${col.pillStyle}`}
@@ -331,13 +292,55 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 3. INTERACTIVE CATALOG, CRAFT ANATOMY & FIT CALIBRATOR */}
+      {/* 3. INTERACTIVE CATALOG & FIT GUIDE */}
       <LandingShowcase products={products} />
 
-      {/* 4. COLORFUL SERVICE GUARANTEES */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-8 py-16">
+      {/* 4. WORKSHOP CRAFTSMANSHIP BANNER */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
+        <div className="rounded-3xl overflow-hidden bg-amber-50/40 border border-amber-200/60 grid grid-cols-1 lg:grid-cols-12 gap-8 p-6 sm:p-10 items-center">
+          <div className="lg:col-span-5 space-y-5">
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold uppercase tracking-widest">
+              <Award className="w-3.5 h-3.5" /> 24-Point Workshop QA
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900">
+              Handcrafted in Karachi Since 2012
+            </h2>
+            <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
+              Every pair of Royal Step shoes is meticulously hand-cut, burnished, and welted
+              by master cobblers. We source only full-grain cowhide leather, reinforced
+              with memory-foam arch supports and heavy-duty wax stitching.
+            </p>
+            <div className="grid grid-cols-2 gap-4 pt-2">
+              <div className="p-3 bg-white rounded-xl border border-amber-100">
+                <span className="block text-xl font-black text-amber-900">100%</span>
+                <span className="text-[10px] text-stone-500 font-bold uppercase">
+                  Full-Grain Leather
+                </span>
+              </div>
+              <div className="p-3 bg-white rounded-xl border border-amber-100">
+                <span className="block text-xl font-black text-amber-900">24-Pt</span>
+                <span className="text-[10px] text-stone-500 font-bold uppercase">
+                  Quality Checks
+                </span>
+              </div>
+            </div>
+          </div>
+          <div className="lg:col-span-7">
+            <div className="rounded-2xl overflow-hidden border border-stone-200 shadow-md aspect-[16/9]">
+              <img
+                src="/images/products/craftsmanship-atelier.jpg"
+                alt="Master cobbler handcrafting leather shoes in Karachi atelier"
+                className="w-full h-full object-cover"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. TRUST GUARANTEES */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-8 py-8">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="p-7 rounded-3xl bg-sky-50/70 border border-sky-200/70 space-y-3">
+          <div className="p-6 rounded-3xl bg-sky-50/60 border border-sky-200/60 space-y-3">
             <div className="w-11 h-11 rounded-2xl bg-sky-600 text-white flex items-center justify-center shadow-xs">
               <Truck className="w-5 h-5" />
             </div>
@@ -349,7 +352,7 @@ export default async function HomePage() {
             </p>
           </div>
 
-          <div className="p-7 rounded-3xl bg-emerald-50/70 border border-emerald-200/70 space-y-3">
+          <div className="p-6 rounded-3xl bg-emerald-50/60 border border-emerald-200/60 space-y-3">
             <div className="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-xs">
               <ShieldCheck className="w-5 h-5" />
             </div>
@@ -361,7 +364,7 @@ export default async function HomePage() {
             </p>
           </div>
 
-          <div className="p-7 rounded-3xl bg-amber-50/70 border border-amber-200/70 space-y-3">
+          <div className="p-6 rounded-3xl bg-amber-50/60 border border-amber-200/60 space-y-3">
             <div className="w-11 h-11 rounded-2xl bg-amber-600 text-white flex items-center justify-center shadow-xs">
               <RefreshCw className="w-5 h-5" />
             </div>
@@ -375,26 +378,50 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 5. LIGHT KARACHI SHOWROOMS */}
-      <section id="stores" className="bg-white border-t border-stone-200/80 py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-            <div>
-              <span className="text-[11px] font-extrabold uppercase tracking-[0.22em] text-amber-700">
-                Try On In Person
-              </span>
-              <h2 className="text-3xl font-extrabold tracking-tight text-stone-900 mt-1">
-                Karachi Retail Lounges
-              </h2>
+      {/* 6. RETAIL SHOWROOM BANNER */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
+        <div className="rounded-3xl overflow-hidden border border-stone-200 bg-white shadow-sm grid grid-cols-1 lg:grid-cols-12 gap-8 p-6 sm:p-10 items-center">
+          <div className="lg:col-span-7">
+            <div className="rounded-2xl overflow-hidden border border-stone-100 shadow-md aspect-[16/9]">
+              <img
+                src="/images/products/store-front.jpg"
+                alt="Royal Step Clifton flagship showroom in Karachi"
+                className="w-full h-full object-cover"
+              />
             </div>
-            <Link
-              href="/stores"
-              className="text-xs font-bold uppercase tracking-widest text-stone-800 hover:text-amber-700 transition"
-            >
-              All Outlets →
-            </Link>
           </div>
+          <div className="lg:col-span-5 space-y-5">
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-stone-100 text-stone-800 text-[10px] font-extrabold uppercase tracking-widest">
+              <MapPin className="w-3.5 h-3.5" /> 4 Karachi Locations
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-stone-900">
+              Experience In-Store Fitting
+            </h2>
+            <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
+              Walk into any of our 4 Karachi showrooms to try on different lasts, consult
+              with fit specialists, or handle exchanges directly.
+            </p>
+            <div className="space-y-2 text-xs font-semibold text-stone-700">
+              <p className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Clifton Flagship (Block 5)
+              </p>
+              <p className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Tariq Road Outlet (PECHS)
+              </p>
+              <p className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Saddar Heritage Store
+              </p>
+              <p className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Gulshan-e-Iqbal Store
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
 
+      {/* 7. QUICK SHOWROOM CARDS */}
+      <section id="stores" className="bg-white border-t border-stone-200/80 py-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {KARACHI_STORES.map((store) => (
               <div
