@@ -17,9 +17,9 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: 'Royal Step — Handcrafted Leather & Everyday Footwear',
+  title: 'Walkify — Men’s Casuals, Joggers & Everyday Footwear',
   description:
-    'Discover full-grain Oxford formals, double-sole Kaptaan chappals, loafers, and urban sneakers. Crafted in Karachi, delivered nationwide with open-parcel COD.',
+    'Shop curated men’s joggers, everyday sneakers, slip-ons, and casuals stocked in EU 40–45 with open-parcel COD and easy 7-day size swaps across Pakistan.',
 };
 
 export default function RootLayout({
@@ -29,7 +29,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={`${jakarta.variable} ${playfair.variable} scroll-smooth`}>
-      <body className="font-sans bg-[#FAFAFA] text-neutral-950 antialiased selection:bg-amber-200 selection:text-neutral-950 flex flex-col min-h-screen">
+      <body className="font-sans bg-[#FCFBF8] text-stone-900 antialiased selection:bg-amber-200 selection:text-stone-950 flex flex-col min-h-screen">
         <StorefrontNavbar />
         <main className="flex-1">{children}</main>
         <StorefrontFooter />

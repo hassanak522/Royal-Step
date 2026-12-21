@@ -16,9 +16,9 @@ import { useCartStore } from '@/store/useCartStore';
 
 const NAV_LINKS = [
   { label: 'Men', href: '/category/men' },
-  { label: 'Traditional', href: '/category/traditional' },
+  { label: 'Joggers', href: '/category/men?sub=joggers' },
+  { label: 'Casuals', href: '/category/men?sub=loafers' },
   { label: 'Women', href: '/category/women' },
-  { label: 'Kids', href: '/category/kids' },
   { label: 'Stores', href: '/stores' },
 ];
 
@@ -94,15 +94,15 @@ export default function StorefrontNavbar() {
             </button>
 
             <Link href="/" className="flex items-center gap-2.5 group">
-              <div className="w-8 h-8 rounded-lg bg-stone-900 text-amber-300 flex items-center justify-center font-serif font-bold text-lg shadow-xs group-hover:bg-amber-700 group-hover:text-white transition-colors">
-                R
+              <div className="w-8 h-8 rounded-lg bg-stone-900 text-amber-300 flex items-center justify-center font-extrabold text-base shadow-xs group-hover:bg-sky-700 group-hover:text-white transition-colors">
+                W
               </div>
               <div className="leading-none">
                 <span className="block font-extrabold text-base tracking-tight text-stone-900 uppercase">
-                  Royal Step
+                  Walkify
                 </span>
-                <span className="block text-[9px] font-bold tracking-[0.22em] text-amber-700 uppercase mt-0.5">
-                  Karachi
+                <span className="block text-[9px] font-bold tracking-[0.22em] text-sky-700 uppercase mt-0.5">
+                  Casuals &amp; Joggers
                 </span>
               </div>
             </Link>
@@ -114,7 +114,7 @@ export default function StorefrontNavbar() {
               <Link
                 key={link.label}
                 href={link.href}
-                className="text-xs font-bold uppercase tracking-widest text-stone-700 hover:text-amber-700 relative py-1 after:content-[''] after:absolute after:bottom-0 after:left-0 after:w-0 after:h-[2px] after:bg-amber-700 hover:after:w-full after:transition-all after:duration-200"
+                className="text-xs font-bold uppercase tracking-widest text-stone-700 hover:text-sky-700 relative py-1 after:content-[''] after:absolute after:bottom-0 after:left-0 after:w-0 after:h-[2px] after:bg-sky-700 hover:after:w-full after:transition-all after:duration-200"
               >
                 {link.label}
               </Link>
@@ -126,7 +126,7 @@ export default function StorefrontNavbar() {
             <button
               type="button"
               onClick={() => setSearchOpen(!searchOpen)}
-              className="p-2.5 text-stone-700 hover:text-amber-700 hover:bg-amber-50 rounded-full transition"
+              className="p-2.5 text-stone-700 hover:text-sky-700 hover:bg-sky-50 rounded-full transition"
               aria-label="Search Footwear"
             >
               <Search className="w-[18px] h-[18px]" />
@@ -142,7 +142,7 @@ export default function StorefrontNavbar() {
 
             <Link
               href="/cart"
-              className="relative flex items-center gap-2 px-3.5 py-2 rounded-full bg-stone-900 hover:bg-amber-700 text-white text-xs font-bold transition shadow-xs"
+              className="relative flex items-center gap-2 px-3.5 py-2 rounded-full bg-stone-900 hover:bg-sky-700 text-white text-xs font-bold transition shadow-xs"
             >
               <ShoppingBag className="w-4 h-4 text-amber-300" />
               <span className="hidden sm:inline">Bag</span>
@@ -164,13 +164,13 @@ export default function StorefrontNavbar() {
                   autoFocus
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search Oxfords, Kaptaan chappal, loafers, EU 42..."
-                  className="w-full pl-10 pr-4 py-2.5 rounded-full bg-stone-100 focus:bg-white border border-transparent focus:border-amber-600 text-xs outline-none transition"
+                  placeholder="Search joggers, slip-ons, sneakers, EU 42..."
+                  className="w-full pl-10 pr-4 py-2.5 rounded-full bg-stone-100 focus:bg-white border border-transparent focus:border-sky-600 text-xs outline-none transition"
                 />
               </div>
               <button
                 type="submit"
-                className="px-5 py-2.5 rounded-full bg-stone-900 text-white text-xs font-bold uppercase tracking-wider hover:bg-amber-700 transition"
+                className="px-5 py-2.5 rounded-full bg-stone-900 text-white text-xs font-bold uppercase tracking-wider hover:bg-sky-700 transition"
               >
                 Search
               </button>
@@ -187,7 +187,7 @@ export default function StorefrontNavbar() {
                   key={link.label}
                   href={link.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="text-sm font-bold uppercase tracking-wider text-stone-900 hover:text-amber-700 py-1 border-b border-stone-100"
+                  className="text-sm font-bold uppercase tracking-wider text-stone-900 hover:text-sky-700 py-1 border-b border-stone-100"
                 >
                   {link.label}
                 </Link>
